@@ -105,12 +105,9 @@ _RESPONSE_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
     "en": {
         "sc": "Select exactly one answer.",
         "mc": "Select all correct answers.",
-        "tf": "Select either True or False.",
         "kprim": "Mark each statement as true (+) or false ($-$).",
-        "fill_blank": "Complete the blanks.",
         "inline_choice": "Enter one of the given options in each blank.",
         "hottext": "Underline all correct highlighted segments.",
-        "numerical": "Write your answer in the space provided.",
         "order": "Number the items in the correct order, starting with 1.",
         "match_single": "Select exactly one category per row.",
         "match_multiple": "Select all applicable categories per row.",
@@ -118,37 +115,32 @@ _RESPONSE_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
         "drag_multiple": "Assign each item to all applicable categories.",
         "hotspot_single": "Mark one region in the image.",
         "hotspot_multiple": "Mark all correct regions in the image.",
-        "essay": "Write your answer in the space provided.",
     },
     "de": {
         "sc": "Wählen Sie genau eine Antwort.",
         "mc": "Wählen Sie alle richtigen Antworten.",
-        "tf": "Wählen Sie Wahr oder Falsch.",
         "kprim": "Markieren Sie jede Aussage als richtig (+) oder falsch ($-$).",
-        "fill_blank": "Füllen Sie die Lücken aus.",
         "inline_choice": "Wählen Sie jeweils eine der angegebenen Optionen.",
         "hottext": "Unterstreichen Sie alle richtigen markierten Textabschnitte.",
-        "numerical": "Schreiben Sie Ihre Antwort in das vorgesehene Feld.",
-        "order": "Nummerieren Sie die Elemente in der richtigen Reihenfolge.",
+        "order": "Nummerieren Sie die Elemente in der richtigen Reihenfolge, beginnend mit 1.",
         "match_single": "Wählen Sie pro Zeile genau eine Kategorie.",
         "match_multiple": "Wählen Sie pro Zeile alle zutreffenden Kategorien.",
         "drag_single": "Ordnen Sie jedes Element genau einer Kategorie zu.",
         "drag_multiple": "Ordnen Sie jedes Element allen zutreffenden Kategorien zu.",
         "hotspot_single": "Markieren Sie einen Bereich im Bild.",
         "hotspot_multiple": "Markieren Sie alle richtigen Bereiche im Bild.",
-        "essay": "Schreiben Sie Ihre Antwort in den vorgesehenen Bereich.",
     },
 }
 
 _SCORING_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "mc_partial": "Partial credit is awarded; incorrect selections reduce the score.",
+        "mc_partial": "Partial credit is awarded; incorrect selections reduce the score, but not below zero.",
         "mc_all_correct": "Credit is awarded only if the entire response is correct.",
         "mc_per_answer": "Points are awarded per correct selection.",
         "kprim": "4 correct: full credit; 3 correct: half credit; otherwise: no credit.",
     },
     "de": {
-        "mc_partial": "Teilpunkte werden vergeben; falsche Angaben führen zu Punktabzug.",
+        "mc_partial": "Teilpunkte werden vergeben; falsche Angaben führen zu Punktabzug (Minimum 0 Punkte).",
         "mc_all_correct": "Punkte nur bei vollständig richtiger Antwort.",
         "mc_per_answer": "Punkte werden pro richtiger Auswahl vergeben.",
         "kprim": "Vier richtig: volle Punktzahl; drei: halbe Punktzahl; sonst: null Punkte.",
@@ -173,18 +165,12 @@ def _get_instruction_line(
             parts.append(resp["sc"])
         elif isinstance(q, MultipleChoiceQuestion):
             parts.append(resp["mc"])
-        elif isinstance(q, TrueFalseQuestion):
-            parts.append(resp["tf"])
         elif isinstance(q, KprimQuestion):
             parts.append(resp["kprim"])
-        elif isinstance(q, FillBlankQuestion):
-            parts.append(resp["fill_blank"])
         elif isinstance(q, InlineChoiceQuestion):
             parts.append(resp["inline_choice"])
         elif isinstance(q, HottextQuestion):
             parts.append(resp["hottext"])
-        elif isinstance(q, NumericalQuestion):
-            parts.append(resp["numerical"])
         elif isinstance(q, OrderQuestion):
             parts.append(resp["order"])
         elif isinstance(q, AssociationQuestion):
@@ -194,8 +180,6 @@ def _get_instruction_line(
                 parts.append(resp["match_multiple"] if q.multiple else resp["match_single"])
         elif isinstance(q, HotspotQuestion):
             parts.append(resp["hotspot_multiple"] if q.multiple else resp["hotspot_single"])
-        elif isinstance(q, EssayQuestion):
-            parts.append(resp["essay"])
 
     if include_scoring:
         if isinstance(q, MultipleChoiceQuestion):
@@ -490,9 +474,8 @@ def _render_kprim(q: KprimQuestion, instr: str = "") -> str:
     if instr:
         lines.append(instr)
     lines.extend([
-        r"\nopagebreak",
-        r"\begin{center}",
-        r"\begin{tabular}{p{0.75\linewidth}cc}",
+        r"\par\medskip\nopagebreak",
+        r"\noindent\begin{tabularx}{\linewidth}{@{}Xcc@{}}",
         r"\toprule",
         r"\textbf{Statement} & \textbf{+} & \textbf{$-$} \\",
         r"\midrule",
@@ -506,7 +489,7 @@ def _render_kprim(q: KprimQuestion, instr: str = "") -> str:
             plus_cell = r"$\bigcirc$"
             minus_cell = r"\ifprintanswers$\bullet$\else$\bigcirc$\fi"
         lines.append(f"{text} & {plus_cell} & {minus_cell} \\\\")
-    lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{center}"])
+    lines.extend([r"\bottomrule", r"\end{tabularx}"])
     sol = _render_feedback_solution(q)
     if sol:
         lines.append(sol)
@@ -670,7 +653,7 @@ def _render_order(q: OrderQuestion, shuffle_default: bool = True, instr: str = "
 
 def _render_association(q: AssociationQuestion, instr: str = "") -> str:
     ncols = len(q.targets)
-    col_spec = "p{0.35\\linewidth}" + "c" * ncols
+    col_spec = "@{}X" + "c" * ncols + "@{}"
     header = (
         r"\textbf{Item} & "
         + " & ".join(
@@ -683,15 +666,14 @@ def _render_association(q: AssociationQuestion, instr: str = "") -> str:
     if instr:
         lines.append(instr)
     lines.extend([
-        r"\nopagebreak",
-        r"\begin{center}",
-        r"\begin{tabular}{" + col_spec + "}",
+        r"\par\medskip\nopagebreak",
+        r"\noindent\begin{tabularx}{\linewidth}{" + col_spec + "}",
         r"\toprule",
         header,
         r"\midrule",
     ])
-    empty_sym = r"{\large$\Box$}" if q.multiple else r"$\bigcirc$"
-    filled_sym = r"{\large$\blacksquare$}" if q.multiple else r"$\bullet$"
+    empty_sym = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\Box$}}" if q.multiple else r"$\bigcirc$"
+    filled_sym = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\blacksquare$}}" if q.multiple else r"$\bullet$"
     for item in q.items:
         target_set = set(item.target_ids)
         cells = [
@@ -703,7 +685,7 @@ def _render_association(q: AssociationQuestion, instr: str = "") -> str:
         lines.append(
             f"{_convert_inline_markdown(item.text)} & " + " & ".join(cells) + r" \\"
         )
-    lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{center}"])
+    lines.extend([r"\bottomrule", r"\end{tabularx}"])
     sol = _render_feedback_solution(q)
     if sol:
         lines.append(sol)
@@ -839,6 +821,7 @@ def quiz_to_latex_exam(
         r"\usepackage{amsmath,amssymb}",
         r"\usepackage{graphicx}",
         r"\usepackage{booktabs}",
+        r"\usepackage{tabularx}",
         r"\usepackage{listings}",
         r"\usepackage{needspace}",
         r"\usepackage[hidelinks]{hyperref}",
@@ -858,8 +841,8 @@ def quiz_to_latex_exam(
     preamble.extend(
         [
             "",
-            r"\checkboxchar{{\large$\Box$}}",
-            r"\checkedchar{{\large$\blacksquare$}}",
+            r"\checkboxchar{\raisebox{-0.15ex}{\scalebox{1.35}{$\Box$}}}",
+            r"\checkedchar{\raisebox{-0.15ex}{\scalebox{1.35}{$\blacksquare$}}}",
             r"\pointpoints{point}{points}",
             r"\pointsinrightmargin",
             r"\boxedpoints",

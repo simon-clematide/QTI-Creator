@@ -444,6 +444,44 @@ def render_editor_page(shared_session: gr.State, route_context: gr.Blocks | None
             for component in (quiz_source, anki_deck, anki_gaps, shared_session):
                 component.change(clear_anki, outputs=[anki_download, anki_preview], api_name=False)
 
+        with gr.Accordion("LaTeX exam (.tex)", open=False):
+            gr.Markdown("Export a standard `\\documentclass[a4paper,11pt,addpoints]{exam}` file. "
+                        "Place an optional `preamble.tex` next to the `.tex` file to customize "
+                        "fonts, margins, headers, or add a cover page.")
+            with gr.Row():
+                exam_answers = gr.Checkbox(value=False, label="Enable \\printanswers")
+                exam_hints = gr.Checkbox(value=False, label="Include hints")
+                exam_essay_space = gr.Textbox(value="4cm", label="Essay answer space")
+            exam_build = gr.Button("Build LaTeX exam (.tex)")
+            exam_download = gr.DownloadButton("Download LaTeX exam (.tex)", visible=False)
+            exam_status = gr.Markdown()
+
+            def build_latex_exam(source, include_answers, include_hints, essay_space):
+                from qti_creator.api import export_latex_exam_api
+                try:
+                    path = export_latex_exam_api(
+                        source,
+                        include_answers=include_answers,
+                        include_hints=include_hints,
+                        essay_space=(essay_space or "4cm").strip(),
+                    )
+                    return gr.update(value=path, visible=True), "LaTeX exam ready for download."
+                except Exception as exc:
+                    return gr.update(value=None, visible=False), f"Error: {exc}"
+
+            exam_build.click(
+                build_latex_exam,
+                inputs=[quiz_source, exam_answers, exam_hints, exam_essay_space],
+                outputs=[exam_download, exam_status],
+                api_name=False,
+            )
+
+            def clear_latex_exam():
+                return gr.update(value=None, visible=False), ""
+
+            for component in (quiz_source, exam_answers, exam_hints, exam_essay_space):
+                component.change(clear_latex_exam, outputs=[exam_download, exam_status], api_name=False)
+
         # Hidden bridge input for Milestone 3 Visual Hotspot Editor client events (hidden via CSS)
         hotspot_action_input = gr.Textbox(
             visible=True,

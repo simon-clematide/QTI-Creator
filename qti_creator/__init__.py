@@ -7,6 +7,7 @@ generation, and Anki export without requiring Gradio to be installed.
 from qti_creator.api import (
     check_quiz_api,
     export_anki_api,
+    export_latex_exam_api,
     export_qti_api,
     validate_jqti_api,
 )
@@ -19,4 +20,5 @@ __all__ = [
     "validate_jqti_api",
     "export_qti_api",
     "export_anki_api",
+    "export_latex_exam_api",
 ]

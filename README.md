@@ -575,6 +575,46 @@ print(path)
 
 ---
 
+## LaTeX `exam` class export
+
+In **Editor → LaTeX exam (.tex)**, choose whether to enable `\printanswers`, include hints, or adjust essay answer space, and click **Build LaTeX exam (.tex)**.
+
+The exporter produces a standalone `\documentclass[a4paper,11pt,addpoints]{exam}` document using standard `exam` environments and local redefinitions (no custom global macros):
+
+- **Single Choice & True/False:** radio buttons via local `\checkboxchar{$\bigcirc$}\checkedchar{$\bullet$}` on `checkboxes` / `oneparcheckboxes`.
+- **Multiple Choice:** standard `checkboxes` ($\Box$ / $\blacksquare$).
+- **Essay:** `\begin{solutionordottedlines}[4cm]` (height configurable).
+- **Fill-in-the-Blank, Inline Choice, Numerical, Order:** built-in `\fillin[...]`.
+- **Kprim & Association (Match/Drag):** `booktabs` tables with local `\ifprintanswers` checkboxes.
+- **Hottext:** `\fbox{...}` with local `\ifprintanswers\textbf{...}` on correct spans.
+- **Hotspot:** `\includegraphics` with a `tikzpicture` region overlay (`\usepackage{tikz}` is added automatically).
+- **Multi-section quizzes:** `\titledquestion{...}` + `\begin{parts} \part[pts] ... \end{parts}`.
+
+### Customizing layout with `preamble.tex`
+
+Near the end of the preamble (after all defaults), the exported `.tex` file includes:
+
+```latex
+\IfFileExists{preamble.tex}{\input{preamble.tex}}{\typeout{Notice: preamble.tex not found; using default exam layout.}}
+```
+
+Place a `preamble.tex` file next to your exported `.tex` file to override fonts, margins, headers/footers, `\qformat`, `listings`, or add a cover page without editing the generated exam body. See [`sample_quizzes/preamble.example.tex`](sample_quizzes/preamble.example.tex) for a self-documenting template.
+
+### CLI & Python usage
+
+```bash
+qti-creator exam quiz.md -o exam.tex
+qti-creator exam quiz.md --answers -o exam_solutions.tex
+```
+
+```python
+from qti_creator import export_latex_exam_api
+
+tex_path = export_latex_exam_api(markdown_source, include_answers=False)
+```
+
+---
+
 ## 🔌 Programmatic API Access (Hugging Face / Gradio API)
 
 Integrate QTI-Creator directly into automated workflows, LLM agents, or CI/CD pipelines. The application exposes these headless API endpoints (hosted instances require deployment of the corresponding version):
@@ -585,6 +625,7 @@ Integrate QTI-Creator directly into automated workflows, LLM agents, or CI/CD pi
 | `/validate_jqti` | `quiz_markdown: str` | JSON `dict` | Full XML generation + OpenOLAT native Java `jqtiplus` engine validation. |
 | `/export_qti` | `quiz_markdown: str` | `.zip` File | Headless compilation & download of the QTI 2.1 ZIP archive. |
 | `/export_anki` | `quiz_markdown`, optional `deck_name`, `separate_gaps`, `media_zip` | `.apkg` File | Anki Basic/Cloze deck with bundled images. |
+| `/export_latex_exam` | `quiz_markdown`, optional `include_answers`, `include_hints`, `essay_space`, `preamble_file` | `.tex` File | Standard LaTeX `exam` class document with optional `preamble.tex` hook. |
 
 ### Python (`gradio_client`)
 

@@ -13,6 +13,7 @@ from qti_creator import (
     __version__,
     check_quiz_api,
     export_anki_api,
+    export_latex_exam_api,
     export_qti_api,
     validate_jqti_api,
 )
@@ -56,6 +57,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     p_anki.add_argument("--media-zip", default=None, help="Optional ZIP of locally referenced images")
 
+    p_exam = subparsers.add_parser("exam", help="Export LaTeX exam class (.tex) file")
+    p_exam.add_argument("input", help="Path to QuizMD markdown file")
+    p_exam.add_argument("-o", "--output", help="Output .tex path (default: <input-stem>.tex)")
+    p_exam.add_argument("--answers", action="store_true", help="Enable \\printanswers in the exported .tex")
+    p_exam.add_argument("--hints", action="store_true", help="Include question hints in the exported .tex")
+    p_exam.add_argument("--essay-space", default="4cm", help="Height of essay answer space (default: 4cm)")
+    p_exam.add_argument(
+        "--preamble",
+        default="preamble.tex",
+        help="Optional preamble file checked via \\IfFileExists (default: preamble.tex; empty to disable)",
+    )
+
     args = parser.parse_args(argv)
     md = _read_markdown(args.input)
 
@@ -85,6 +98,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
         out_path = Path(args.output) if args.output else Path(args.input).with_suffix(".apkg")
         shutil.move(tmp_apkg, out_path)
+        print(out_path)
+        return 0
+
+    if args.command == "exam":
+        tmp_tex = export_latex_exam_api(
+            md,
+            include_answers=args.answers,
+            include_hints=args.hints,
+            essay_space=args.essay_space,
+            preamble_file=args.preamble or None,
+        )
+        out_path = Path(args.output) if args.output else Path(args.input).with_suffix(".tex")
+        shutil.move(tmp_tex, out_path)
         print(out_path)
         return 0
 

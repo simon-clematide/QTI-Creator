@@ -128,8 +128,8 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         )
         tex = quiz_to_latex_exam(Quiz(title="Kprim", questions=[q]))
         self.assertIn(r"\textbf{Statement} & \textbf{+} & \textbf{$-$}", tex)
-        self.assertIn(r"S1 & \ifprintanswers$\blacksquare$\else$\Box$\fi & $\Box$ \\", tex)
-        self.assertIn(r"S2 & $\Box$ & \ifprintanswers$\blacksquare$\else$\Box$\fi \\", tex)
+        self.assertIn(r"S1 & \ifprintanswers$\bullet$\else$\bigcirc$\fi & $\bigcirc$ \\", tex)
+        self.assertIn(r"S2 & $\bigcirc$ & \ifprintanswers$\bullet$\else$\bigcirc$\fi \\", tex)
 
     def test_essay_uses_solutionordottedlines_4cm(self):
         q = EssayQuestion(prompt="Explain recursion.", points=5, feedback="A function calling itself.")
@@ -162,7 +162,7 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         )
         tex = quiz_to_latex_exam(Quiz(title="Dropdown", questions=[q]))
         self.assertIn(r"\fillin[mutable]", tex)
-        self.assertIn(r"\textit{mutable / immutable}", tex)
+        self.assertIn(r"\textit{\mbox{mutable} / \mbox{immutable}}", tex)
 
     def test_hottext(self):
         q = HottextQuestion(
@@ -170,8 +170,8 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
             items=[HottextItem("cat", True), HottextItem("quickly", False)],
         )
         tex = quiz_to_latex_exam(Quiz(title="HT", questions=[q]))
-        self.assertIn(r"\fbox{\ifprintanswers\textbf{cat}\else cat\fi}", tex)
-        self.assertIn(r"\fbox{quickly}", tex)
+        self.assertIn(r"{\setlength{\fboxsep}{1.5pt}\fbox{\ifprintanswers\textbf{cat}\else cat\fi}}", tex)
+        self.assertIn(r"{\setlength{\fboxsep}{1.5pt}\fbox{quickly}}", tex)
 
     def test_numerical(self):
         q = NumericalQuestion(prompt="What is pi?", answer=3.14, tolerance=0.01)
@@ -204,7 +204,7 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         tex = quiz_to_latex_exam(Quiz(title="Assoc", questions=[q]))
         self.assertIn(r"\textbf{Seq}", tex)
         self.assertIn(r"\textbf{Map}", tex)
-        self.assertIn(r"list & \ifprintanswers$\blacksquare$\else$\Box$\fi & $\Box$ \\", tex)
+        self.assertIn(r"list & \ifprintanswers$\bullet$\else$\bigcirc$\fi & $\bigcirc$ \\", tex)
 
     def test_hotspot_includes_tikz(self):
         q = HotspotQuestion(
@@ -222,15 +222,15 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         self.assertIn("circle", tex)
         self.assertIn("Correct region(s): A.", tex)
 
-    def test_multi_section_uses_titledquestion_and_parts(self):
+    def test_multi_section_uses_numbered_question_and_parts(self):
         s1 = Section(title="Regex", questions=[EssayQuestion(prompt="Q1", points=2)])
         s2 = Section(title="Python", questions=[EssayQuestion(prompt="Q2", points=3)])
         tex = quiz_to_latex_exam(Quiz(title="Exam", sections=[s1, s2], language="de"))
         self.assertIn(r"\usepackage[ngerman]{babel}", tex)
-        self.assertIn(r"\titledquestion{Regex}", tex)
+        self.assertIn(r"\question \textbf{\large Regex} (2 points)", tex)
         self.assertIn(r"\begin{parts}", tex)
         self.assertIn(r"\part[2]", tex)
-        self.assertIn(r"\titledquestion{Python}", tex)
+        self.assertIn(r"\question \textbf{\large Python} (3 points)", tex)
         self.assertIn(r"\part[3]", tex)
 
     def test_end_to_end_from_quizmd(self):

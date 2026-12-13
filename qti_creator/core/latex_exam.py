@@ -100,6 +100,119 @@ _RE_ITALIC = re.compile(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)|(?<!_)_(?!_)(.+?)(
 _RE_HOTTEXT_TOKEN = re.compile(r"\{(?:\*\*|\+|\-)?\s+[\s\S]*?\}")
 
 
+# Standardized paper response instructions (localized, disableable)
+_RESPONSE_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
+    "en": {
+        "sc": "Select exactly one answer.",
+        "mc": "Select all correct answers.",
+        "tf": "Select either True or False.",
+        "kprim": "Mark each statement as true (+) or false ($-$).",
+        "fill_blank": "Complete the blanks.",
+        "inline_choice": "Enter one of the given options in each blank.",
+        "hottext": "Circle or underline all correct text segments.",
+        "numerical": "Write your answer in the space provided.",
+        "order": "Number the items in the correct order, starting with 1.",
+        "match_single": "Select exactly one category per row.",
+        "match_multiple": "Select all applicable categories per row.",
+        "drag_single": "Assign each item to one category.",
+        "drag_multiple": "Assign each item to all applicable categories.",
+        "hotspot_single": "Mark one region in the image.",
+        "hotspot_multiple": "Mark all correct regions in the image.",
+        "essay": "Write your answer in the space provided.",
+    },
+    "de": {
+        "sc": "Wählen Sie genau eine Antwort.",
+        "mc": "Wählen Sie alle richtigen Antworten.",
+        "tf": "Wählen Sie Wahr oder Falsch.",
+        "kprim": "Markieren Sie jede Aussage als richtig (+) oder falsch ($-$).",
+        "fill_blank": "Füllen Sie die Lücken aus.",
+        "inline_choice": "Wählen Sie jeweils eine der angegebenen Optionen.",
+        "hottext": "Kreisen Sie den richtigen Text ein oder unterstreichen Sie ihn.",
+        "numerical": "Schreiben Sie Ihre Antwort in das vorgesehene Feld.",
+        "order": "Nummerieren Sie die Elemente in der richtigen Reihenfolge.",
+        "match_single": "Wählen Sie pro Zeile genau eine Kategorie.",
+        "match_multiple": "Wählen Sie pro Zeile alle zutreffenden Kategorien.",
+        "drag_single": "Ordnen Sie jedes Element genau einer Kategorie zu.",
+        "drag_multiple": "Ordnen Sie jedes Element allen zutreffenden Kategorien zu.",
+        "hotspot_single": "Markieren Sie einen Bereich im Bild.",
+        "hotspot_multiple": "Markieren Sie alle richtigen Bereiche im Bild.",
+        "essay": "Schreiben Sie Ihre Antwort in den vorgesehenen Bereich.",
+    },
+}
+
+_SCORING_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
+    "en": {
+        "mc_partial": "Partial credit is awarded; incorrect selections reduce the score.",
+        "mc_all_correct": "Credit is awarded only if the entire response is correct.",
+        "mc_per_answer": "Points are awarded per correct selection.",
+        "kprim": "4 correct: full credit; 3 correct: half credit; otherwise: no credit.",
+    },
+    "de": {
+        "mc_partial": "Teilpunkte werden vergeben; falsche Angaben führen zu Punktabzug.",
+        "mc_all_correct": "Punkte nur bei vollständig richtiger Antwort.",
+        "mc_per_answer": "Punkte werden pro richtiger Auswahl vergeben.",
+        "kprim": "Vier richtig: volle Punktzahl; drei: halbe Punktzahl; sonst: null Punkte.",
+    },
+}
+
+
+def _get_instruction_line(
+    q: Question,
+    *,
+    lang: str = "en",
+    include_response: bool = True,
+    include_scoring: bool = True,
+) -> str:
+    """Return a compact italic instruction line (response and/or scoring) for ``q``."""
+    parts: List[str] = []
+    resp = _RESPONSE_INSTRUCTIONS.get(lang, _RESPONSE_INSTRUCTIONS["en"])
+    scor = _SCORING_INSTRUCTIONS.get(lang, _SCORING_INSTRUCTIONS["en"])
+
+    if include_response:
+        if isinstance(q, SingleChoiceQuestion):
+            parts.append(resp["sc"])
+        elif isinstance(q, MultipleChoiceQuestion):
+            parts.append(resp["mc"])
+        elif isinstance(q, TrueFalseQuestion):
+            parts.append(resp["tf"])
+        elif isinstance(q, KprimQuestion):
+            parts.append(resp["kprim"])
+        elif isinstance(q, FillBlankQuestion):
+            parts.append(resp["fill_blank"])
+        elif isinstance(q, InlineChoiceQuestion):
+            parts.append(resp["inline_choice"])
+        elif isinstance(q, HottextQuestion):
+            parts.append(resp["hottext"])
+        elif isinstance(q, NumericalQuestion):
+            parts.append(resp["numerical"])
+        elif isinstance(q, OrderQuestion):
+            parts.append(resp["order"])
+        elif isinstance(q, AssociationQuestion):
+            if q.interaction == "drag":
+                parts.append(resp["drag_multiple"] if q.multiple else resp["drag_single"])
+            else:
+                parts.append(resp["match_multiple"] if q.multiple else resp["match_single"])
+        elif isinstance(q, HotspotQuestion):
+            parts.append(resp["hotspot_multiple"] if q.multiple else resp["hotspot_single"])
+        elif isinstance(q, EssayQuestion):
+            parts.append(resp["essay"])
+
+    if include_scoring:
+        if isinstance(q, MultipleChoiceQuestion):
+            if q.scoring == "all-correct":
+                parts.append(scor["mc_all_correct"])
+            elif q.scoring == "per-answer":
+                parts.append(scor["mc_per_answer"])
+            else:
+                parts.append(scor["mc_partial"])
+        elif isinstance(q, KprimQuestion):
+            parts.append(scor["kprim"])
+
+    if not parts:
+        return ""
+    return f"\\par\\nopagebreak{{\\footnotesize\\itshape {' '.join(parts)}}}"
+
+
 def escape_latex(text: str) -> str:
     """Escape LaTeX special characters in plain text."""
     return _RE_LATEX_SPECIAL.sub(lambda m: _LATEX_ESCAPES[m.group(1)], text)
@@ -318,12 +431,15 @@ def _render_feedback_solution(q: Question, extra_notes: Optional[List[str]] = No
     return f"\\begin{{solution}}\n{body}\n\\end{{solution}}"
 
 
-def _render_single_choice(q: SingleChoiceQuestion) -> str:
-    lines = [
-        markdown_to_latex(q.prompt),
+def _render_single_choice(q: SingleChoiceQuestion, instr: str = "") -> str:
+    lines = [markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.extend([
+        r"\nopagebreak",
         r"{\checkboxchar{$\bigcirc$}\checkedchar{$\bullet$}%",
         r"\begin{checkboxes}",
-    ]
+    ])
     for c in q.choices:
         cmd = r"\CorrectChoice" if c.is_correct else r"\choice"
         lines.append(f"  {cmd} {_convert_inline_markdown(c.text)}")
@@ -334,11 +450,11 @@ def _render_single_choice(q: SingleChoiceQuestion) -> str:
     return "\n".join(lines)
 
 
-def _render_multiple_choice(q: MultipleChoiceQuestion) -> str:
-    lines = [
-        markdown_to_latex(q.prompt),
-        r"\begin{checkboxes}",
-    ]
+def _render_multiple_choice(q: MultipleChoiceQuestion, instr: str = "") -> str:
+    lines = [markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.extend([r"\nopagebreak", r"\begin{checkboxes}"])
     for c in q.choices:
         cmd = r"\CorrectChoice" if c.is_correct else r"\choice"
         lines.append(f"  {cmd} {_convert_inline_markdown(c.text)}")
@@ -349,13 +465,16 @@ def _render_multiple_choice(q: MultipleChoiceQuestion) -> str:
     return "\n".join(lines)
 
 
-def _render_true_false(q: TrueFalseQuestion) -> str:
-    lines = [
-        markdown_to_latex(q.prompt),
+def _render_true_false(q: TrueFalseQuestion, instr: str = "") -> str:
+    lines = [markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.extend([
         "",
+        r"\nopagebreak",
         r"{\checkboxchar{$\bigcirc$}\checkedchar{$\bullet$}%",
         r"\begin{oneparcheckboxes}",
-    ]
+    ])
     for c in q.choices:
         cmd = r"\CorrectChoice" if c.is_correct else r"\choice"
         lines.append(f"  {cmd} {_convert_inline_markdown(c.text)}")
@@ -366,24 +485,26 @@ def _render_true_false(q: TrueFalseQuestion) -> str:
     return "\n".join(lines)
 
 
-def _render_kprim(q: KprimQuestion) -> str:
-    lines = [
-        markdown_to_latex(q.prompt),
-        "",
+def _render_kprim(q: KprimQuestion, instr: str = "") -> str:
+    lines = [r"\needspace{8\baselineskip}", markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.extend([
+        r"\nopagebreak",
         r"\begin{center}",
         r"\begin{tabular}{p{0.75\linewidth}cc}",
         r"\toprule",
         r"\textbf{Statement} & \textbf{+} & \textbf{$-$} \\",
         r"\midrule",
-    ]
+    ])
     for stmt in q.statements:
         text = _convert_inline_markdown(stmt.text)
         if stmt.is_correct:
-            plus_cell = r"\ifprintanswers$\blacksquare$\else$\Box$\fi"
-            minus_cell = r"$\Box$"
+            plus_cell = r"\ifprintanswers$\bullet$\else$\bigcirc$\fi"
+            minus_cell = r"$\bigcirc$"
         else:
-            plus_cell = r"$\Box$"
-            minus_cell = r"\ifprintanswers$\blacksquare$\else$\Box$\fi"
+            plus_cell = r"$\bigcirc$"
+            minus_cell = r"\ifprintanswers$\bullet$\else$\bigcirc$\fi"
         lines.append(f"{text} & {plus_cell} & {minus_cell} \\\\")
     lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{center}"])
     sol = _render_feedback_solution(q)
@@ -392,8 +513,11 @@ def _render_kprim(q: KprimQuestion) -> str:
     return "\n".join(lines)
 
 
-def _render_essay(q: EssayQuestion, essay_space: str = "4cm") -> str:
-    lines = [markdown_to_latex(q.prompt)]
+def _render_essay(q: EssayQuestion, essay_space: str = "4cm", instr: str = "") -> str:
+    lines = [r"\needspace{6\baselineskip}", markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.append(r"\nopagebreak")
     body = markdown_to_latex(q.feedback) if q.feedback else ""
     lines.append(f"\\begin{{solutionordottedlines}}[{essay_space}]")
     if body:
@@ -402,7 +526,7 @@ def _render_essay(q: EssayQuestion, essay_space: str = "4cm") -> str:
     return "\n".join(lines)
 
 
-def _render_fill_blank(q: FillBlankQuestion) -> str:
+def _render_fill_blank(q: FillBlankQuestion, instr: str = "") -> str:
     gap_iter = iter(q.gaps)
     alt_notes: List[str] = []
 
@@ -429,13 +553,15 @@ def _render_fill_blank(q: FillBlankQuestion) -> str:
         rendered = rendered.replace(f"GAPPLACEHOLDER{idx}END", snippet)
 
     lines = [rendered]
+    if instr:
+        lines.append(instr)
     sol = _render_feedback_solution(q, extra_notes=alt_notes or None)
     if sol:
         lines.append(sol)
     return "\n".join(lines)
 
 
-def _render_inline_choice(q: InlineChoiceQuestion) -> str:
+def _render_inline_choice(q: InlineChoiceQuestion, instr: str = "") -> str:
     gap_iter = iter(q.gaps)
     gap_latex: List[str] = []
 
@@ -444,7 +570,9 @@ def _render_inline_choice(q: InlineChoiceQuestion) -> str:
         if gap is None:
             return m.group(0)
         correct = next((c.text for c in gap.choices if c.is_correct), "")
-        opts = " / ".join(_convert_inline_markdown(c.text) for c in gap.choices)
+        opts = " / ".join(
+            f"\\mbox{{{_convert_inline_markdown(c.text)}}}" for c in gap.choices
+        )
         snippet = f"\\fillin[{escape_latex(correct)}] (\\textit{{{opts}}})"
         idx = len(gap_latex)
         gap_latex.append(snippet)
@@ -456,13 +584,15 @@ def _render_inline_choice(q: InlineChoiceQuestion) -> str:
         rendered = rendered.replace(f"INLINEPLACEHOLDER{idx}END", snippet)
 
     lines = [rendered]
+    if instr:
+        lines.append(instr)
     sol = _render_feedback_solution(q)
     if sol:
         lines.append(sol)
     return "\n".join(lines)
 
 
-def _render_hottext(q: HottextQuestion) -> str:
+def _render_hottext(q: HottextQuestion, instr: str = "") -> str:
     hottext_tokens = extract_hottexts(q.prompt)
     item_map = {
         ht[2]: q.items[idx]
@@ -476,11 +606,11 @@ def _render_hottext(q: HottextQuestion) -> str:
         item = item_map.get(raw)
         if item is None:
             return raw
-        inner = _convert_inline_markdown(item.text)
+        inner = _convert_inline_markdown(item.text.strip())
         if item.is_correct:
-            snippet = f"\\fbox{{\\ifprintanswers\\textbf{{{inner}}}\\else {inner}\\fi}}"
+            snippet = f"{{\\setlength{{\\fboxsep}}{{1.5pt}}\\fbox{{\\ifprintanswers\\textbf{{{inner}}}\\else {inner}\\fi}}}}"
         else:
-            snippet = f"\\fbox{{{inner}}}"
+            snippet = f"{{\\setlength{{\\fboxsep}}{{1.5pt}}\\fbox{{{inner}}}}}"
         idx = len(ht_latex)
         ht_latex.append(snippet)
         return f"HOTTEXTPLACEHOLDER{idx}END"
@@ -491,19 +621,20 @@ def _render_hottext(q: HottextQuestion) -> str:
         rendered = rendered.replace(f"HOTTEXTPLACEHOLDER{idx}END", snippet)
 
     lines = [rendered]
+    if instr:
+        lines.append(instr)
     sol = _render_feedback_solution(q)
     if sol:
         lines.append(sol)
     return "\n".join(lines)
 
 
-def _render_numerical(q: NumericalQuestion) -> str:
+def _render_numerical(q: NumericalQuestion, instr: str = "") -> str:
     ans_str = f"{q.answer:g}"
-    lines = [
-        markdown_to_latex(q.prompt),
-        "",
-        f"Answer: \\fillin[{ans_str}][3cm]",
-    ]
+    lines = [markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.extend(["", r"\nopagebreak", f"Answer: \\fillin[{ans_str}][3cm]"])
     extra = [f"Accepted tolerance: $\\pm {q.tolerance:g}$."] if q.tolerance > 0 else None
     sol = _render_feedback_solution(q, extra_notes=extra)
     if sol:
@@ -511,7 +642,7 @@ def _render_numerical(q: NumericalQuestion) -> str:
     return "\n".join(lines)
 
 
-def _render_order(q: OrderQuestion, shuffle_default: bool = True) -> str:
+def _render_order(q: OrderQuestion, shuffle_default: bool = True, instr: str = "") -> str:
     indexed = list(enumerate(q.items, start=1))
     should_shuffle = shuffle_default if q.shuffle is None else q.shuffle
     if should_shuffle and len(indexed) > 1:
@@ -522,11 +653,10 @@ def _render_order(q: OrderQuestion, shuffle_default: bool = True) -> str:
         if [rank for rank, _ in indexed] == list(range(1, len(indexed) + 1)):
             indexed[0], indexed[1] = indexed[1], indexed[0]
 
-    lines = [
-        markdown_to_latex(q.prompt),
-        "",
-        r"\begin{itemize}",
-    ]
+    lines = [r"\needspace{6\baselineskip}", markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.extend([r"\nopagebreak", r"\begin{itemize}"])
     for rank, item in indexed:
         lines.append(
             f"  \\item[] \\fillin[{rank}][1cm] {_convert_inline_markdown(item.text)}"
@@ -538,7 +668,7 @@ def _render_order(q: OrderQuestion, shuffle_default: bool = True) -> str:
     return "\n".join(lines)
 
 
-def _render_association(q: AssociationQuestion) -> str:
+def _render_association(q: AssociationQuestion, instr: str = "") -> str:
     ncols = len(q.targets)
     col_spec = "p{0.35\\linewidth}" + "c" * ncols
     header = (
@@ -548,21 +678,26 @@ def _render_association(q: AssociationQuestion) -> str:
         )
         + r" \\"
     )
-    lines = [
-        markdown_to_latex(q.prompt),
-        "",
+    need_lines = max(6, len(q.items) + 4)
+    lines = [f"\\needspace{{{need_lines}\\baselineskip}}", markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.extend([
+        r"\nopagebreak",
         r"\begin{center}",
         r"\begin{tabular}{" + col_spec + "}",
         r"\toprule",
         header,
         r"\midrule",
-    ]
+    ])
+    empty_sym = r"$\Box$" if q.multiple else r"$\bigcirc$"
+    filled_sym = r"$\blacksquare$" if q.multiple else r"$\bullet$"
     for item in q.items:
         target_set = set(item.target_ids)
         cells = [
-            r"\ifprintanswers$\blacksquare$\else$\Box$\fi"
+            f"\\ifprintanswers{filled_sym}\\else{empty_sym}\\fi"
             if t.identifier in target_set
-            else r"$\Box$"
+            else empty_sym
             for t in q.targets
         ]
         lines.append(
@@ -575,15 +710,17 @@ def _render_association(q: AssociationQuestion) -> str:
     return "\n".join(lines)
 
 
-def _render_hotspot(q: HotspotQuestion) -> str:
-    lines = [
-        markdown_to_latex(q.prompt),
-        "",
+def _render_hotspot(q: HotspotQuestion, instr: str = "") -> str:
+    lines = [markdown_to_latex(q.prompt)]
+    if instr:
+        lines.append(instr)
+    lines.extend([
+        r"\nopagebreak",
         r"\begin{center}",
         r"\begin{tikzpicture}",
         f"  \\node[anchor=south west,inner sep=0] (img) at (0,0) {{\\includegraphics[width=0.8\\linewidth]{{{q.image_src}}}}};",
         r"  \begin{scope}[x={(img.south east)},y={(img.north west)}]",
-    ]
+    ])
     correct_labels: List[str] = []
     for idx, region in enumerate(q.regions):
         label = region.author_label or chr(ord("A") + (idx % 26))
@@ -633,32 +770,41 @@ def _render_question_body(
     *,
     essay_space: str = "4cm",
     include_hints: bool = False,
+    include_response_instructions: bool = True,
+    include_scoring_instructions: bool = True,
+    lang: str = "en",
     shuffle_default: bool = True,
 ) -> str:
+    instr = _get_instruction_line(
+        q,
+        lang=lang,
+        include_response=include_response_instructions,
+        include_scoring=include_scoring_instructions,
+    )
     if isinstance(q, SingleChoiceQuestion):
-        body = _render_single_choice(q)
+        body = _render_single_choice(q, instr=instr)
     elif isinstance(q, MultipleChoiceQuestion):
-        body = _render_multiple_choice(q)
+        body = _render_multiple_choice(q, instr=instr)
     elif isinstance(q, TrueFalseQuestion):
-        body = _render_true_false(q)
+        body = _render_true_false(q, instr=instr)
     elif isinstance(q, KprimQuestion):
-        body = _render_kprim(q)
+        body = _render_kprim(q, instr=instr)
     elif isinstance(q, EssayQuestion):
-        body = _render_essay(q, essay_space=essay_space)
+        body = _render_essay(q, essay_space=essay_space, instr=instr)
     elif isinstance(q, FillBlankQuestion):
-        body = _render_fill_blank(q)
+        body = _render_fill_blank(q, instr=instr)
     elif isinstance(q, InlineChoiceQuestion):
-        body = _render_inline_choice(q)
+        body = _render_inline_choice(q, instr=instr)
     elif isinstance(q, HottextQuestion):
-        body = _render_hottext(q)
+        body = _render_hottext(q, instr=instr)
     elif isinstance(q, NumericalQuestion):
-        body = _render_numerical(q)
+        body = _render_numerical(q, instr=instr)
     elif isinstance(q, OrderQuestion):
-        body = _render_order(q, shuffle_default=shuffle_default)
+        body = _render_order(q, shuffle_default=shuffle_default, instr=instr)
     elif isinstance(q, AssociationQuestion):
-        body = _render_association(q)
+        body = _render_association(q, instr=instr)
     elif isinstance(q, HotspotQuestion):
-        body = _render_hotspot(q)
+        body = _render_hotspot(q, instr=instr)
     else:
         body = markdown_to_latex(q.prompt)
 
@@ -672,11 +818,14 @@ def quiz_to_latex_exam(
     *,
     include_answers: bool = False,
     include_hints: bool = False,
+    include_response_instructions: bool = True,
+    include_scoring_instructions: bool = True,
     essay_space: str = "4cm",
     preamble_file: Optional[str] = "preamble.tex",
 ) -> str:
     """Render a :class:`Quiz` to a standalone LaTeX ``exam`` class document."""
-    babel_lang = _BABEL_LANGS.get((quiz.language or "en").strip().lower(), "english")
+    lang_code = (quiz.language or "en").strip().lower()
+    babel_lang = _BABEL_LANGS.get(lang_code, "english")
     has_hotspot = any(isinstance(q, HotspotQuestion) for q in quiz.questions)
 
     preamble: List[str] = [
@@ -690,6 +839,7 @@ def quiz_to_latex_exam(
         r"\usepackage{graphicx}",
         r"\usepackage{booktabs}",
         r"\usepackage{listings}",
+        r"\usepackage{needspace}",
         r"\usepackage[hidelinks]{hyperref}",
     ]
     if has_hotspot:
@@ -700,6 +850,7 @@ def quiz_to_latex_exam(
             "",
             r"\checkboxchar{$\Box$}",
             r"\checkedchar{$\blacksquare$}",
+            r"\pointpoints{point}{points}",
             r"\pointsinrightmargin",
             r"\boxedpoints",
             r"\lstset{basicstyle=\small\ttfamily,columns=flexible,keepspaces=true,breaklines=true}",
@@ -749,7 +900,11 @@ def quiz_to_latex_exam(
         valid_qs = [q for q in section.questions if not isinstance(q, InvalidQuestion)]
         if use_parts:
             sec_title = escape_latex(section.title or "Section")
-            body_lines.append(f"\\titledquestion{{{sec_title}}}")
+            sec_pts = sum(q.points for q in valid_qs)
+            pts_word = "point" if sec_pts == 1 else "points"
+            body_lines.append(
+                f"\\question \\textbf{{\\large {sec_title}}} ({_format_points(sec_pts)} {pts_word})"
+            )
             if section.description:
                 body_lines.append(markdown_to_latex(section.description))
             body_lines.append(r"\begin{parts}")
@@ -761,6 +916,9 @@ def quiz_to_latex_exam(
                         q,
                         essay_space=essay_space,
                         include_hints=include_hints,
+                        include_response_instructions=include_response_instructions,
+                        include_scoring_instructions=include_scoring_instructions,
+                        lang=lang_code,
                         shuffle_default=quiz.shuffle,
                     )
                 )
@@ -770,15 +928,15 @@ def quiz_to_latex_exam(
         else:
             for q in valid_qs:
                 pts = _format_points(q.points)
-                if q.title and not q.prompt.strip().startswith(q.title.rstrip(".")):
-                    body_lines.append(f"\\titledquestion{{{escape_latex(q.title)}}}[{pts}]")
-                else:
-                    body_lines.append(f"\\question[{pts}]")
+                body_lines.append(f"\\question[{pts}]")
                 body_lines.append(
                     _render_question_body(
                         q,
                         essay_space=essay_space,
                         include_hints=include_hints,
+                        include_response_instructions=include_response_instructions,
+                        include_scoring_instructions=include_scoring_instructions,
+                        lang=lang_code,
                         shuffle_default=quiz.shuffle,
                     )
                 )

@@ -229,10 +229,10 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         s2 = Section(title="Python", questions=[EssayQuestion(prompt="Q2", points=3)])
         tex = quiz_to_latex_exam(Quiz(title="Exam", sections=[s1, s2], language="de"))
         self.assertIn(r"\usepackage[ngerman]{babel}", tex)
-        self.assertIn(r"\question \textbf{\large Regex} (2 points)", tex)
+        self.assertIn(r"\question \textbf{\large Regex} (2 Punkte)", tex)
         self.assertIn(r"\begin{parts}", tex)
         self.assertIn(r"\part[2]", tex)
-        self.assertIn(r"\question \textbf{\large Python} (3 points)", tex)
+        self.assertIn(r"\question \textbf{\large Python} (3 Punkte)", tex)
         self.assertIn(r"\part[3]", tex)
 
     def test_end_to_end_from_quizmd(self):
@@ -316,7 +316,7 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         s2 = Section(title="Abschnitt 2", questions=[EssayQuestion(prompt="Zweite Frage.", points=1)])
         tex = quiz_to_latex_exam(Quiz(title="Prüfung", sections=[s1, s2], language="de"))
         self.assertIn(r"\usepackage[ngerman]{babel}", tex)
-        self.assertIn(r"\question \textbf{\large Abschnitt 1} (4 points)", tex)
+        self.assertIn(r"\question \textbf{\large Abschnitt 1} (4 Punkte)", tex)
         self.assertIn(r"\part[1.5]", tex)
         self.assertIn(r"\part[2.5]", tex)
         self.assertIn("Minimum 0 Punkte", tex)

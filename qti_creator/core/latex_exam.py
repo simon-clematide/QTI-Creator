@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import random
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 from qti_creator.core.markdown import RE_DROPDOWN_GAP, RE_GAP, extract_hottexts
 from qti_creator.core.model import (
@@ -99,6 +99,32 @@ _RE_ITALIC = re.compile(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)|(?<!_)_(?!_)(.+?)(
 # Regex for hottext tokens { ... }
 _RE_HOTTEXT_TOKEN = re.compile(r"\{(?:\*\*|\+|\-)?\s+[\s\S]*?\}")
 
+
+# Response symbols (sized consistently across choice, Kprim, match, and hotspot)
+_SYM_CHECKBOX_EMPTY = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\Box$}}"
+_SYM_CHECKBOX_FILLED = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\blacksquare$}}"
+_SYM_RADIO_EMPTY = r"$\bigcirc$"
+_SYM_RADIO_FILLED = r"$\bullet$"
+
+# Localized UI labels for paper exams
+_LABELS: Dict[str, Dict[str, str]] = {
+    "en": {
+        "point": "point",
+        "points": "points",
+        "answer": "Answer",
+        "hint": "Hint",
+        "statement": "Statement",
+        "item": "Item",
+    },
+    "de": {
+        "point": "Punkt",
+        "points": "Punkte",
+        "answer": "Antwort",
+        "hint": "Hinweis",
+        "statement": "Aussage",
+        "item": "Element",
+    },
+}
 
 # Standardized paper response instructions (localized, disableable)
 _RESPONSE_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
@@ -488,11 +514,11 @@ def _render_kprim(q: KprimQuestion, instr: str = "") -> str:
     for stmt in q.statements:
         text = _convert_inline_markdown(stmt.text)
         if stmt.is_correct:
-            plus_cell = r"\ifprintanswers$\bullet$\else$\bigcirc$\fi"
-            minus_cell = r"$\bigcirc$"
+            plus_cell = f"\\ifprintanswers{_SYM_RADIO_FILLED}\\else{_SYM_RADIO_EMPTY}\\fi"
+            minus_cell = _SYM_RADIO_EMPTY
         else:
-            plus_cell = r"$\bigcirc$"
-            minus_cell = r"\ifprintanswers$\bullet$\else$\bigcirc$\fi"
+            plus_cell = _SYM_RADIO_EMPTY
+            minus_cell = f"\\ifprintanswers{_SYM_RADIO_FILLED}\\else{_SYM_RADIO_EMPTY}\\fi"
         lines.append(f"{text} & {plus_cell} & {minus_cell} \\\\")
     lines.extend([r"\bottomrule", r"\end{tabularx}"])
     sol = _render_feedback_solution(q)
@@ -621,12 +647,13 @@ def _render_hottext(q: HottextQuestion, instr: str = "") -> str:
     return "\n".join(lines)
 
 
-def _render_numerical(q: NumericalQuestion, instr: str = "") -> str:
+def _render_numerical(q: NumericalQuestion, instr: str = "", lang: str = "en") -> str:
     ans_str = f"{q.answer:g}"
+    ans_label = _LABELS.get(lang, _LABELS["en"])["answer"]
     lines = [markdown_to_latex(q.prompt)]
     if instr:
         lines.append(instr)
-    lines.extend(["", r"\nopagebreak", f"Answer: \\fillin[{ans_str}][3cm]"])
+    lines.extend(["", r"\nopagebreak", f"{ans_label}: \\fillin[{ans_str}][3cm]"])
     extra = [f"Accepted tolerance: $\\pm {q.tolerance:g}$."] if q.tolerance > 0 else None
     sol = _render_feedback_solution(q, extra_notes=extra)
     if sol:
@@ -681,8 +708,8 @@ def _render_association(q: AssociationQuestion, instr: str = "") -> str:
         header,
         r"\midrule",
     ])
-    empty_sym = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\Box$}}" if q.multiple else r"$\bigcirc$"
-    filled_sym = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\blacksquare$}}" if q.multiple else r"$\bullet$"
+    empty_sym = _SYM_CHECKBOX_EMPTY if q.multiple else _SYM_RADIO_EMPTY
+    filled_sym = _SYM_CHECKBOX_FILLED if q.multiple else _SYM_RADIO_FILLED
     for item in q.items:
         target_set = set(item.target_ids)
         cells = [
@@ -702,8 +729,8 @@ def _render_association(q: AssociationQuestion, instr: str = "") -> str:
 
 
 def _render_hotspot(q: HotspotQuestion, instr: str = "") -> str:
-    empty_sym = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\Box$}}" if q.multiple else r"$\bigcirc$"
-    filled_sym = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\blacksquare$}}" if q.multiple else r"$\bullet$"
+    empty_sym = _SYM_CHECKBOX_EMPTY if q.multiple else _SYM_RADIO_EMPTY
+    filled_sym = _SYM_CHECKBOX_FILLED if q.multiple else _SYM_RADIO_FILLED
 
     lines = [r"\needspace{18\baselineskip}", markdown_to_latex(q.prompt)]
     if instr:
@@ -793,7 +820,7 @@ def _render_question_body(
     elif isinstance(q, HottextQuestion):
         body = _render_hottext(q, instr=instr)
     elif isinstance(q, NumericalQuestion):
-        body = _render_numerical(q, instr=instr)
+        body = _render_numerical(q, instr=instr, lang=lang)
     elif isinstance(q, OrderQuestion):
         body = _render_order(q, shuffle_default=shuffle_default, instr=instr)
     elif isinstance(q, AssociationQuestion):
@@ -804,7 +831,8 @@ def _render_question_body(
         body = markdown_to_latex(q.prompt)
 
     if include_hints and q.hint:
-        body += f"\n\n\\emph{{Hint:}} {markdown_to_latex(q.hint)}"
+        hint_label = _LABELS.get(lang, _LABELS["en"])["hint"]
+        body += f"\n\n\\emph{{{hint_label}:}} {markdown_to_latex(q.hint)}"
     return body
 
 
@@ -818,8 +846,26 @@ def quiz_to_latex_exam(
     essay_space: str = "4cm",
     preamble_file: Optional[str] = "preamble.tex",
 ) -> str:
-    """Render a :class:`Quiz` to a standalone LaTeX ``exam`` class document."""
+    """Render a :class:`Quiz` to a standalone LaTeX ``exam`` class document.
+
+    Args:
+        quiz: Parsed :class:`~qti_creator.core.model.Quiz` instance.
+        include_answers: If ``True``, emit ``\\printanswers``; otherwise leave it commented out.
+        include_hints: If ``True``, append question hints below each question body.
+        include_response_instructions: If ``True``, emit compact italic response instructions
+            for question types with non-obvious selection/response rules.
+        include_scoring_instructions: If ``True``, emit compact italic scoring rules for
+            Multiple Choice, Kprim, and multi-select Hotspot questions.
+        essay_space: Vertical height passed to ``\\begin{solutionordottedlines}[...]``.
+        preamble_file: Optional filename checked via ``\\IfFileExists`` at the end of the
+            preamble so institutional styling can override defaults cleanly. Pass ``None``
+            to omit the hook.
+
+    Returns:
+        Complete LaTeX source string ready to compile with ``pdflatex``.
+    """
     lang_code = (quiz.language or "en").strip().lower()
+    labels = _LABELS.get(lang_code, _LABELS["en"])
     babel_lang = _BABEL_LANGS.get(lang_code, "english")
     has_hotspot = any(isinstance(q, HotspotQuestion) for q in quiz.questions)
     has_hottext = any(isinstance(q, HottextQuestion) for q in quiz.questions)
@@ -855,9 +901,9 @@ def quiz_to_latex_exam(
     preamble.extend(
         [
             "",
-            r"\checkboxchar{\raisebox{-0.15ex}{\scalebox{1.35}{$\Box$}}}",
-            r"\checkedchar{\raisebox{-0.15ex}{\scalebox{1.35}{$\blacksquare$}}}",
-            r"\pointpoints{point}{points}",
+            f"\\checkboxchar{{{_SYM_CHECKBOX_EMPTY}}}",
+            f"\\checkedchar{{{_SYM_CHECKBOX_FILLED}}}",
+            f"\\pointpoints{{{labels['point']}}}{{{labels['points']}}}",
             r"\pointsinrightmargin",
             r"\boxedpoints",
             r"\lstset{basicstyle=\small\ttfamily,columns=flexible,keepspaces=true,breaklines=true}",
@@ -908,7 +954,7 @@ def quiz_to_latex_exam(
         if use_parts:
             sec_title = escape_latex(section.title or "Section")
             sec_pts = sum(q.points for q in valid_qs)
-            pts_word = "point" if sec_pts == 1 else "points"
+            pts_word = labels["point"] if sec_pts == 1 else labels["points"]
             body_lines.append(
                 f"\\question \\textbf{{\\large {sec_title}}} ({_format_points(sec_pts)} {pts_word})"
             )

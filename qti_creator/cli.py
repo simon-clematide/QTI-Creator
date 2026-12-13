@@ -62,6 +62,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_exam.add_argument("-o", "--output", help="Output .tex path (default: <input-stem>.tex)")
     p_exam.add_argument("--answers", action="store_true", help="Enable \\printanswers in the exported .tex")
     p_exam.add_argument("--hints", action="store_true", help="Include question hints in the exported .tex")
+    p_exam.add_argument(
+        "--no-response-instructions",
+        action="store_true",
+        help="Omit standardized per-question response instructions",
+    )
+    p_exam.add_argument(
+        "--no-scoring-instructions",
+        action="store_true",
+        help="Omit standardized per-question scoring instructions",
+    )
     p_exam.add_argument("--essay-space", default="4cm", help="Height of essay answer space (default: 4cm)")
     p_exam.add_argument(
         "--preamble",
@@ -106,6 +116,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             md,
             include_answers=args.answers,
             include_hints=args.hints,
+            include_response_instructions=not args.no_response_instructions,
+            include_scoring_instructions=not args.no_scoring_instructions,
             essay_space=args.essay_space,
             preamble_file=args.preamble or None,
         )

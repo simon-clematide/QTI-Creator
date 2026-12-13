@@ -109,7 +109,7 @@ _RESPONSE_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
         "kprim": "Mark each statement as true (+) or false ($-$).",
         "fill_blank": "Complete the blanks.",
         "inline_choice": "Enter one of the given options in each blank.",
-        "hottext": "Circle or underline all correct text segments.",
+        "hottext": "Underline all correct highlighted segments.",
         "numerical": "Write your answer in the space provided.",
         "order": "Number the items in the correct order, starting with 1.",
         "match_single": "Select exactly one category per row.",
@@ -127,7 +127,7 @@ _RESPONSE_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
         "kprim": "Markieren Sie jede Aussage als richtig (+) oder falsch ($-$).",
         "fill_blank": "Füllen Sie die Lücken aus.",
         "inline_choice": "Wählen Sie jeweils eine der angegebenen Optionen.",
-        "hottext": "Kreisen Sie den richtigen Text ein oder unterstreichen Sie ihn.",
+        "hottext": "Unterstreichen Sie alle richtigen markierten Textabschnitte.",
         "numerical": "Schreiben Sie Ihre Antwort in das vorgesehene Feld.",
         "order": "Nummerieren Sie die Elemente in der richtigen Reihenfolge.",
         "match_single": "Wählen Sie pro Zeile genau eine Kategorie.",
@@ -608,9 +608,9 @@ def _render_hottext(q: HottextQuestion, instr: str = "") -> str:
             return raw
         inner = _convert_inline_markdown(item.text.strip())
         if item.is_correct:
-            snippet = f"{{\\setlength{{\\fboxsep}}{{1.5pt}}\\fbox{{\\ifprintanswers\\textbf{{{inner}}}\\else {inner}\\fi}}}}"
+            snippet = f"\\hottextcorrect{{{inner}}}"
         else:
-            snippet = f"{{\\setlength{{\\fboxsep}}{{1.5pt}}\\fbox{{{inner}}}}}"
+            snippet = f"\\hottext{{{inner}}}"
         idx = len(ht_latex)
         ht_latex.append(snippet)
         return f"HOTTEXTPLACEHOLDER{idx}END"
@@ -827,6 +827,7 @@ def quiz_to_latex_exam(
     lang_code = (quiz.language or "en").strip().lower()
     babel_lang = _BABEL_LANGS.get(lang_code, "english")
     has_hotspot = any(isinstance(q, HotspotQuestion) for q in quiz.questions)
+    has_hottext = any(isinstance(q, HottextQuestion) for q in quiz.questions)
 
     preamble: List[str] = [
         r"\documentclass[a4paper,11pt,addpoints]{exam}",
@@ -844,6 +845,15 @@ def quiz_to_latex_exam(
     ]
     if has_hotspot:
         preamble.append(r"\usepackage{tikz}")
+    if has_hottext:
+        preamble.extend(
+            [
+                r"\usepackage{xcolor}",
+                r"\definecolor{hottextbg}{gray}{0.88}",
+                r"\newcommand{\hottext}[1]{\begingroup\setlength{\fboxsep}{1.5pt}\colorbox{hottextbg}{\strut#1}\endgroup}",
+                r"\newcommand{\hottextcorrect}[1]{\hottext{\ifprintanswers\textbf{\underline{#1}}\else#1\fi}}",
+            ]
+        )
 
     preamble.extend(
         [

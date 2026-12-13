@@ -170,8 +170,9 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
             items=[HottextItem("cat", True), HottextItem("quickly", False)],
         )
         tex = quiz_to_latex_exam(Quiz(title="HT", questions=[q]))
-        self.assertIn(r"{\setlength{\fboxsep}{1.5pt}\fbox{\ifprintanswers\textbf{cat}\else cat\fi}}", tex)
-        self.assertIn(r"{\setlength{\fboxsep}{1.5pt}\fbox{quickly}}", tex)
+        self.assertIn(r"\definecolor{hottextbg}{gray}{0.88}", tex)
+        self.assertIn(r"\hottextcorrect{cat}", tex)
+        self.assertIn(r"\hottext{quickly}", tex)
 
     def test_numerical(self):
         q = NumericalQuestion(prompt="What is pi?", answer=3.14, tolerance=0.01)

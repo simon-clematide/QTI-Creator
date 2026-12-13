@@ -162,7 +162,7 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         )
         tex = quiz_to_latex_exam(Quiz(title="Dropdown", questions=[q]))
         self.assertIn(r"\fillin[mutable]", tex)
-        self.assertIn(r"\textit{\mbox{mutable} / \mbox{immutable}}", tex)
+        self.assertIn(r"\mbox{(\textit{\mbox{mutable} / \mbox{immutable}})}", tex)
 
     def test_hottext(self):
         q = HottextQuestion(
@@ -284,6 +284,41 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue(out_tex.exists())
             self.assertIn(r"\CorrectChoice A", out_tex.read_text(encoding="utf-8"))
+
+    def test_student_and_solution_have_identical_order(self):
+        q = OrderQuestion(
+            prompt="Order these.",
+            items=[OrderItem("A"), OrderItem("B"), OrderItem("C"), OrderItem("D")],
+            shuffle=True,
+        )
+        quiz = Quiz(title="Parity", questions=[q])
+        student = quiz_to_latex_exam(quiz, include_answers=False)
+        solutions = quiz_to_latex_exam(quiz, include_answers=True)
+        # Body after \begin{questions} must be byte-for-byte identical
+        self.assertEqual(
+            student.split(r"\begin{questions}", 1)[1],
+            solutions.split(r"\begin{questions}", 1)[1],
+        )
+
+    def test_fractional_points_and_german_localization(self):
+        s1 = Section(
+            title="Abschnitt 1",
+            questions=[
+                MultipleChoiceQuestion(
+                    prompt="Wählen Sie.",
+                    points=1.5,
+                    choices=[Choice("A", True), Choice("B", False)],
+                ),
+                EssayQuestion(prompt="Erklären Sie.", points=2.5),
+            ],
+        )
+        s2 = Section(title="Abschnitt 2", questions=[EssayQuestion(prompt="Zweite Frage.", points=1)])
+        tex = quiz_to_latex_exam(Quiz(title="Prüfung", sections=[s1, s2], language="de"))
+        self.assertIn(r"\usepackage[ngerman]{babel}", tex)
+        self.assertIn(r"\question \textbf{\large Abschnitt 1} (4 points)", tex)
+        self.assertIn(r"\part[1.5]", tex)
+        self.assertIn(r"\part[2.5]", tex)
+        self.assertIn("Minimum 0 Punkte", tex)
 
 
 if __name__ == "__main__":

@@ -556,7 +556,11 @@ def _render_inline_choice(q: InlineChoiceQuestion, instr: str = "") -> str:
         opts = " / ".join(
             f"\\mbox{{{_convert_inline_markdown(c.text)}}}" for c in gap.choices
         )
-        snippet = f"\\fillin[{escape_latex(correct)}]~(\\textit{{{opts}}})"
+        raw_len = sum(len(c.text) for c in gap.choices) + 3 * max(0, len(gap.choices) - 1)
+        if raw_len <= 35:
+            snippet = f"\\fillin[{escape_latex(correct)}]~\\mbox{{(\\textit{{{opts}}})}}"
+        else:
+            snippet = f"\\fillin[{escape_latex(correct)}]~(\\textit{{{opts}}})"
         idx = len(gap_latex)
         gap_latex.append(snippet)
         return f"INLINEPLACEHOLDER{idx}END"

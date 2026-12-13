@@ -113,8 +113,8 @@ _RESPONSE_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
         "match_multiple": "Select all applicable categories per row.",
         "drag_single": "Assign each item to one category.",
         "drag_multiple": "Assign each item to all applicable categories.",
-        "hotspot_single": "Mark one region in the image.",
-        "hotspot_multiple": "Mark all correct regions in the image.",
+        "hotspot_single": "Select exactly one region.",
+        "hotspot_multiple": "Select all correct regions.",
     },
     "de": {
         "sc": "Wählen Sie genau eine Antwort.",
@@ -127,8 +127,8 @@ _RESPONSE_INSTRUCTIONS: Dict[str, Dict[str, str]] = {
         "match_multiple": "Wählen Sie pro Zeile alle zutreffenden Kategorien.",
         "drag_single": "Ordnen Sie jedes Element genau einer Kategorie zu.",
         "drag_multiple": "Ordnen Sie jedes Element allen zutreffenden Kategorien zu.",
-        "hotspot_single": "Markieren Sie einen Bereich im Bild.",
-        "hotspot_multiple": "Markieren Sie alle richtigen Bereiche im Bild.",
+        "hotspot_single": "Wählen Sie genau einen Bereich.",
+        "hotspot_multiple": "Wählen Sie alle richtigen Bereiche.",
     },
 }
 
@@ -191,6 +191,11 @@ def _get_instruction_line(
                 parts.append(scor["mc_partial"])
         elif isinstance(q, KprimQuestion):
             parts.append(scor["kprim"])
+        elif isinstance(q, HotspotQuestion) and q.multiple:
+            if q.scoring == "all-correct":
+                parts.append(scor["mc_all_correct"])
+            else:
+                parts.append(scor["mc_partial"])
 
     if not parts:
         return ""
@@ -697,14 +702,17 @@ def _render_association(q: AssociationQuestion, instr: str = "") -> str:
 
 
 def _render_hotspot(q: HotspotQuestion, instr: str = "") -> str:
-    lines = [markdown_to_latex(q.prompt)]
+    empty_sym = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\Box$}}" if q.multiple else r"$\bigcirc$"
+    filled_sym = r"\raisebox{-0.15ex}{\scalebox{1.35}{$\blacksquare$}}" if q.multiple else r"$\bullet$"
+
+    lines = [r"\needspace{18\baselineskip}", markdown_to_latex(q.prompt)]
     if instr:
         lines.append(instr)
     lines.extend([
-        r"\nopagebreak",
+        r"\par\medskip\nopagebreak",
         r"\begin{center}",
         r"\begin{tikzpicture}",
-        f"  \\node[anchor=south west,inner sep=0] (img) at (0,0) {{\\includegraphics[width=0.8\\linewidth]{{{q.image_src}}}}};",
+        f"  \\node[anchor=south west,inner sep=0] (img) at (0,0) {{\\includegraphics[width=0.8\\linewidth,height=0.4\\textheight,keepaspectratio]{{{q.image_src}}}}};",
         r"  \begin{scope}[x={(img.south east)},y={(img.north west)}]",
     ])
     correct_labels: List[str] = []
@@ -712,8 +720,12 @@ def _render_hotspot(q: HotspotQuestion, instr: str = "") -> str:
         label = region.author_label or chr(ord("A") + (idx % 26))
         if region.correct:
             correct_labels.append(escape_latex(label))
-        style_exam = "draw=black, thick"
-        style_ans = "draw=red, very thick, fill=red, fill opacity=0.2" if region.correct else "draw=gray, dashed"
+        ctrl = (
+            f"\\ifprintanswers{filled_sym}\\else{empty_sym}\\fi"
+            if region.correct
+            else empty_sym
+        )
+        outline = "draw=gray!70, thin"
         if region.unit == "pct":
             if region.shape == "rect":
                 x1, y1, x2, y2 = region.coordinates
@@ -721,26 +733,23 @@ def _render_hotspot(q: HotspotQuestion, instr: str = "") -> str:
                 lx2, ly2 = x2 / 100.0, 1.0 - y1 / 100.0
                 cx, cy = (lx1 + lx2) / 2.0, (ly1 + ly2) / 2.0
                 lines.append(
-                    f"    \\ifprintanswers \\draw[{style_ans}] ({lx1:.3f},{ly1:.3f}) rectangle ({lx2:.3f},{ly2:.3f}); "
-                    f"\\else \\draw[{style_exam}] ({lx1:.3f},{ly1:.3f}) rectangle ({lx2:.3f},{ly2:.3f}); \\fi"
+                    f"    \\draw[{outline}] ({lx1:.3f},{ly1:.3f}) rectangle ({lx2:.3f},{ly2:.3f});"
                 )
                 lines.append(
-                    f"    \\node[fill=white, inner sep=1pt, font=\\small\\bfseries] at ({cx:.3f},{cy:.3f}) {{{escape_latex(label)}}};"
+                    f"    \\node[fill=white, fill opacity=0.85, text opacity=1, inner sep=1pt, circle] at ({cx:.3f},{cy:.3f}) {{{ctrl}}};"
                 )
             elif region.shape == "circle":
                 cx_p, cy_p, r_p = region.coordinates
                 cx, cy, r = cx_p / 100.0, 1.0 - cy_p / 100.0, r_p / 100.0
                 lines.append(
-                    f"    \\ifprintanswers \\draw[{style_ans}] ({cx:.3f},{cy:.3f}) circle ({r:.3f}); "
-                    f"\\else \\draw[{style_exam}] ({cx:.3f},{cy:.3f}) circle ({r:.3f}); \\fi"
+                    f"    \\draw[{outline}] ({cx:.3f},{cy:.3f}) circle ({r:.3f});"
                 )
                 lines.append(
-                    f"    \\node[fill=white, inner sep=1pt, font=\\small\\bfseries] at ({cx:.3f},{cy:.3f}) {{{escape_latex(label)}}};"
+                    f"    \\node[fill=white, fill opacity=0.85, text opacity=1, inner sep=1pt, circle] at ({cx:.3f},{cy:.3f}) {{{ctrl}}};"
                 )
         else:
-            # Pixel coordinates: note in comment since image pixel dims aren't known without loading image
             lines.append(
-                f"    % Region {escape_latex(label)} ({region.shape}, px): {region.coordinates}"
+                f"    % Region ({region.shape}, px): {region.coordinates}"
             )
     lines.extend([r"  \end{scope}", r"\end{tikzpicture}", r"\end{center}"])
 
@@ -830,12 +839,13 @@ def quiz_to_latex_exam(
         r"\usepackage{needspace}",
         r"\usepackage[hidelinks]{hyperref}",
     ]
+    if has_hotspot or has_hottext:
+        preamble.append(r"\usepackage{xcolor}")
     if has_hotspot:
         preamble.append(r"\usepackage{tikz}")
     if has_hottext:
         preamble.extend(
             [
-                r"\usepackage{xcolor}",
                 r"\definecolor{hottextbg}{gray}{0.88}",
                 r"\newcommand{\hottext}[1]{\begingroup\setlength{\fboxsep}{1.5pt}\colorbox{hottextbg}{\strut#1}\endgroup}",
                 r"\newcommand{\hottextcorrect}[1]{\hottext{\ifprintanswers\textbf{\underline{#1}}\else#1\fi}}",

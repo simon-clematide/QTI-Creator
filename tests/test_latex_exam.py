@@ -218,9 +218,10 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         )
         tex = quiz_to_latex_exam(Quiz(title="HS", questions=[q]))
         self.assertIn(r"\usepackage{tikz}", tex)
-        self.assertIn(r"\includegraphics[width=0.8\linewidth]{img/diagram.png}", tex)
+        self.assertIn(r"\includegraphics[width=0.8\linewidth,height=0.4\textheight,keepaspectratio]{img/diagram.png}", tex)
         self.assertIn("rectangle", tex)
         self.assertIn("circle", tex)
+        self.assertIn(r"\ifprintanswers$\bullet$\else$\bigcirc$\fi", tex)
         self.assertIn("Correct region(s): A.", tex)
 
     def test_multi_section_uses_numbered_question_and_parts(self):

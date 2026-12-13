@@ -573,7 +573,7 @@ def _render_inline_choice(q: InlineChoiceQuestion, instr: str = "") -> str:
         opts = " / ".join(
             f"\\mbox{{{_convert_inline_markdown(c.text)}}}" for c in gap.choices
         )
-        snippet = f"\\fillin[{escape_latex(correct)}] (\\textit{{{opts}}})"
+        snippet = f"\\fillin[{escape_latex(correct)}]~(\\textit{{{opts}}})"
         idx = len(gap_latex)
         gap_latex.append(snippet)
         return f"INLINEPLACEHOLDER{idx}END"
@@ -690,8 +690,8 @@ def _render_association(q: AssociationQuestion, instr: str = "") -> str:
         header,
         r"\midrule",
     ])
-    empty_sym = r"$\Box$" if q.multiple else r"$\bigcirc$"
-    filled_sym = r"$\blacksquare$" if q.multiple else r"$\bullet$"
+    empty_sym = r"{\large$\Box$}" if q.multiple else r"$\bigcirc$"
+    filled_sym = r"{\large$\blacksquare$}" if q.multiple else r"$\bullet$"
     for item in q.items:
         target_set = set(item.target_ids)
         cells = [
@@ -858,8 +858,8 @@ def quiz_to_latex_exam(
     preamble.extend(
         [
             "",
-            r"\checkboxchar{$\Box$}",
-            r"\checkedchar{$\blacksquare$}",
+            r"\checkboxchar{{\large$\Box$}}",
+            r"\checkedchar{{\large$\blacksquare$}}",
             r"\pointpoints{point}{points}",
             r"\pointsinrightmargin",
             r"\boxedpoints",

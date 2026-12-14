@@ -551,7 +551,7 @@ def _render_fill_blank(q: FillBlankQuestion, instr: str = "") -> str:
         gap = next(gap_iter, None)
         if gap is None:
             return m.group(0)
-        ans = escape_latex(gap.expected_value)
+        ans = _convert_inline_markdown(gap.expected_value)
         width_cm = max(2.0, min(6.0, len(gap.expected_value) * 0.25 + 1.0))
         snippet = f"\\fillin[{ans}][{width_cm:.1f}cm]"
         if gap.alternatives:
@@ -584,14 +584,15 @@ def _render_inline_choice(q: InlineChoiceQuestion, instr: str = "") -> str:
         if gap is None:
             return m.group(0)
         correct = next((c.text for c in gap.choices if c.is_correct), "")
+        correct_latex = _convert_inline_markdown(correct)
         opts = " / ".join(
             f"\\mbox{{{_convert_inline_markdown(c.text)}}}" for c in gap.choices
         )
         raw_len = sum(len(c.text) for c in gap.choices) + 3 * max(0, len(gap.choices) - 1)
         if raw_len <= 35:
-            snippet = f"\\fillin[{escape_latex(correct)}]~\\mbox{{(\\textit{{{opts}}})}}"
+            snippet = f"\\fillin[{correct_latex}]~\\mbox{{(\\textit{{{opts}}})}}"
         else:
-            snippet = f"\\fillin[{escape_latex(correct)}]~(\\textit{{{opts}}})"
+            snippet = f"\\fillin[{correct_latex}]~(\\textit{{{opts}}})"
         idx = len(gap_latex)
         gap_latex.append(snippet)
         return f"INLINEPLACEHOLDER{idx}END"
@@ -876,6 +877,20 @@ def quiz_to_latex_exam(
         "",
         r"\usepackage[utf8]{inputenc}",
         r"\usepackage[T1]{fontenc}",
+        r"\DeclareUnicodeCharacter{2212}{\ensuremath{-}}",
+        r"\DeclareUnicodeCharacter{221D}{\ensuremath{\propto}}",
+        r"\DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}",
+        r"\DeclareUnicodeCharacter{00B1}{\ensuremath{\pm}}",
+        r"\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}",
+        r"\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}",
+        r"\DeclareUnicodeCharacter{2260}{\ensuremath{\neq}}",
+        r"\DeclareUnicodeCharacter{2248}{\ensuremath{\approx}}",
+        r"\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}",
+        r"\DeclareUnicodeCharacter{2190}{\ensuremath{\leftarrow}}",
+        r"\DeclareUnicodeCharacter{21D2}{\ensuremath{\Rightarrow}}",
+        r"\DeclareUnicodeCharacter{00B7}{\ensuremath{\cdot}}",
+        r"\DeclareUnicodeCharacter{2026}{\ldots}",
+        r"\DeclareUnicodeCharacter{0261}{g}",
         f"\\usepackage[{babel_lang}]{{babel}}",
         r"\usepackage{amsmath,amssymb}",
         r"\usepackage{graphicx}",

@@ -321,6 +321,18 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         self.assertIn(r"\part[2.5]", tex)
         self.assertIn("Minimum 0 Punkte", tex)
 
+    def test_inline_choice_preserves_latex_braces_and_math_in_fillin(self):
+        md = (
+            "## 1. Retrieval [1pt]\n\n"
+            "`rain AND wind` returns {[**$\\{d_2\\}$**|$\\{d_1,d_2,d_3,d_4\\}$|$\\{d_1,d_4\\}$]}.\n"
+        )
+        quiz, _ = parse_quizmd(md)
+        tex = quiz_to_latex_exam(quiz, include_answers=True)
+        self.assertIn(r"\fillin[$\{d_2\}$]", tex)
+        self.assertIn(r"\mbox{$\{d_2\}$}", tex)
+        self.assertIn(r"\mbox{$\{d_1,d_2,d_3,d_4\}$}", tex)
+        self.assertIn(r"\mbox{$\{d_1,d_4\}$}", tex)
+
 
 if __name__ == "__main__":
     unittest.main()

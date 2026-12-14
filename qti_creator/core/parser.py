@@ -199,7 +199,7 @@ def _split_dropdown_inner(inner: str) -> List[str]:
     while i < len(inner):
         if inner[i] == "\\" and i + 1 < len(inner):
             escaped_char = inner[i + 1]
-            if escaped_char in ("|", "]", "}", "\\"):
+            if escaped_char in ("|", "]", "\\"):
                 current.append(escaped_char)
                 i += 2
                 continue

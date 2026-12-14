@@ -577,18 +577,18 @@ print(path)
 
 ## LaTeX `exam` class export
 
-In **Editor → LaTeX exam (.tex)**, choose whether to enable `\printanswers`, include hints, or adjust essay answer space, and click **Build LaTeX exam (.tex)**.
+In **Editor → LaTeX exam (.tex)**, choose whether to enable `\printanswers`, include hints, include response/scoring instructions, or adjust essay answer space, and click **Build LaTeX exam (.tex)**.
 
-The exporter produces a standalone `\documentclass[a4paper,11pt,addpoints]{exam}` document using standard `exam` environments and local redefinitions (no custom global macros):
+The exporter produces a standalone `\documentclass[a4paper,11pt,addpoints]{exam}` document using standard `exam` environments, localized response/scoring instructions (`en`/`de`), and consistent response symbols (circles for single-selection, scaled checkboxes for multi-selection):
 
-- **Single Choice & True/False:** radio buttons via local `\checkboxchar{$\bigcirc$}\checkedchar{$\bullet$}` on `checkboxes` / `oneparcheckboxes`.
-- **Multiple Choice:** standard `checkboxes` ($\Box$ / $\blacksquare$).
+- **Single Choice & True/False:** radio circles (`$\bigcirc$` / `$\bullet$`) via local `\checkboxchar`/`\checkedchar` redefinitions on `checkboxes` / `oneparcheckboxes`.
+- **Multiple Choice:** scaled checkboxes (`\scalebox{1.35}{$\Box$}` / `$\blacksquare$`) with scoring instructions (`partial`, `all-correct`, `per-answer`).
 - **Essay:** `\begin{solutionordottedlines}[4cm]` (height configurable).
-- **Fill-in-the-Blank, Inline Choice, Numerical, Order:** built-in `\fillin[...]`.
-- **Kprim & Association (Match/Drag):** `booktabs` tables with local `\ifprintanswers` checkboxes.
-- **Hottext:** `\fbox{...}` with local `\ifprintanswers\textbf{...}` on correct spans.
-- **Hotspot:** `\includegraphics` with a `tikzpicture` region overlay (`\usepackage{tikz}` is added automatically).
-- **Multi-section quizzes:** `\titledquestion{...}` + `\begin{parts} \part[pts] ... \end{parts}`.
+- **Fill-in-the-Blank, Inline Choice, Numerical, Order:** built-in `\fillin[...]` (short inline-choice option groups are kept unbroken with `\mbox`).
+- **Kprim & Association (Match/Drag):** full-width `tabularx` + `booktabs` tables with circles (Kprim, single-target Match/Drag) or checkboxes (multi-target Match/Drag).
+- **Hottext:** light-gray `\hottext{...}` / `\hottextcorrect{...}` highlight macros (`\definecolor{hottextbg}{gray}{0.88}`), bold + underlined under `\printanswers`.
+- **Hotspot:** `\includegraphics[keepaspectratio]` with a `tikzpicture` overlay placing centered radio/checkbox controls over neutral region outlines (author labels are hidden in student mode).
+- **Multi-section quizzes:** numbered `\question \textbf{\large <Title>} (<N> points)` + `\begin{parts} \part[pts] ... \end{parts}` so `\gradetable[h][questions]` stays compact and numbered.
 
 ### Customizing layout with `preamble.tex`
 
@@ -605,6 +605,7 @@ Place a `preamble.tex` file next to your exported `.tex` file to override fonts,
 ```bash
 qti-creator exam quiz.md -o exam.tex
 qti-creator exam quiz.md --answers -o exam_solutions.tex
+qti-creator exam quiz.md --no-response-instructions --no-scoring-instructions -o exam_minimal.tex
 ```
 
 ```python
@@ -625,7 +626,7 @@ Integrate QTI-Creator directly into automated workflows, LLM agents, or CI/CD pi
 | `/validate_jqti` | `quiz_markdown: str` | JSON `dict` | Full XML generation + OpenOLAT native Java `jqtiplus` engine validation. |
 | `/export_qti` | `quiz_markdown: str` | `.zip` File | Headless compilation & download of the QTI 2.1 ZIP archive. |
 | `/export_anki` | `quiz_markdown`, optional `deck_name`, `separate_gaps`, `media_zip` | `.apkg` File | Anki Basic/Cloze deck with bundled images. |
-| `/export_latex_exam` | `quiz_markdown`, optional `include_answers`, `include_hints`, `essay_space`, `preamble_file` | `.tex` File | Standard LaTeX `exam` class document with optional `preamble.tex` hook. |
+| `/export_latex_exam` | `quiz_markdown`, optional `include_answers`, `include_hints`, `include_response_instructions`, `include_scoring_instructions`, `essay_space`, `preamble_file` | `.tex` File | Standard LaTeX `exam` class document with optional `preamble.tex` hook. |
 
 ### Python (`gradio_client`)
 

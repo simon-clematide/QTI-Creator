@@ -443,7 +443,8 @@ def _render_feedback_solution(q: Question, extra_notes: Optional[List[str]] = No
     if not parts:
         return ""
     body = "\n\n".join(parts)
-    return f"\\begin{{solution}}\n{body}\n\\end{{solution}}"
+    # \relax stops the exam class from reading a leading "[" in the body as an optional argument
+    return f"\\begin{{solution}}\\relax\n{body}\n\\end{{solution}}"
 
 
 def _render_single_choice(q: SingleChoiceQuestion, instr: str = "") -> str:
@@ -891,8 +892,14 @@ def quiz_to_latex_exam(
         r"\DeclareUnicodeCharacter{00B7}{\ensuremath{\cdot}}",
         r"\DeclareUnicodeCharacter{2026}{\ldots}",
         r"\DeclareUnicodeCharacter{0261}{g}",
+        r"\DeclareUnicodeCharacter{0251}{\textscripta}",
+        r"\DeclareUnicodeCharacter{026A}{\textsci}",
+        r"\DeclareUnicodeCharacter{0283}{\textesh}",
+        r"\DeclareUnicodeCharacter{2717}{\ensuremath{\times}}",
+        r"\DeclareUnicodeCharacter{2713}{\ensuremath{\checkmark}}",
         f"\\usepackage[{babel_lang}]{{babel}}",
         r"\usepackage{amsmath,amssymb}",
+        r"\usepackage[safe]{tipa}",
         r"\usepackage{graphicx}",
         r"\usepackage{booktabs}",
         r"\usepackage{tabularx}",

@@ -333,6 +333,17 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         self.assertIn(r"\mbox{$\{d_1,d_2,d_3,d_4\}$}", tex)
         self.assertIn(r"\mbox{$\{d_1,d_4\}$}", tex)
 
+    def test_solution_starting_with_bracket_is_not_optional_argument(self):
+        md = (
+            "## 1. IPA [1pt]\n\n"
+            "The consonant [g] is {[**voiced**|voiceless]}.\n\n"
+            "### Feedback\n\n[g] is a voiced velar plosive.\n"
+        )
+        quiz, _ = parse_quizmd(md)
+        tex = quiz_to_latex_exam(quiz, include_answers=True)
+        self.assertNotIn("\\begin{solution}\n[", tex)
+        self.assertIn("\\begin{solution}\\relax", tex)
+
 
 if __name__ == "__main__":
     unittest.main()

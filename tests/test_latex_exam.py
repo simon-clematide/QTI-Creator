@@ -162,7 +162,7 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         )
         tex = quiz_to_latex_exam(Quiz(title="Dropdown", questions=[q]))
         self.assertIn(r"\fillin[mutable]", tex)
-        self.assertIn(r"\mbox{(\textit{\mbox{mutable} / \mbox{immutable}})}", tex)
+        self.assertIn(r"\mbox{(\textit{\mbox{mutable} /\allowbreak \mbox{immutable}})}", tex)
 
     def test_hottext(self):
         q = HottextQuestion(
@@ -332,6 +332,33 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         self.assertIn(r"\mbox{$\{d_2\}$}", tex)
         self.assertIn(r"\mbox{$\{d_1,d_2,d_3,d_4\}$}", tex)
         self.assertIn(r"\mbox{$\{d_1,d_4\}$}", tex)
+
+    def test_markdown_image_with_size_suffix(self):
+        md = "See diagram:\n![Spectrograms of vowels](session10-vowel-spectrograms.png =600x)"
+        tex = markdown_to_latex(md)
+        self.assertIn(
+            r"\includegraphics[width=0.8\linewidth,height=0.4\textheight,keepaspectratio]{session10-vowel-spectrograms.png}",
+            tex,
+        )
+        self.assertNotIn("=600x", tex)
+
+    def test_wide_association_uses_letter_legend(self):
+        targets = [
+            AssociationTarget("question vs. statement", identifier="t1"),
+            AssociationTarget("focused information", identifier="t2"),
+            AssociationTarget("phrase structure", identifier="t3"),
+            AssociationTarget("lexical differences", identifier="t4"),
+            AssociationTarget("speaker emotion", identifier="t5"),
+        ]
+        q = AssociationQuestion(
+            prompt="Match each example.",
+            targets=targets,
+            items=[AssociationItem("Example 1", target_ids=["t1"])],
+        )
+        tex = quiz_to_latex_exam(Quiz(title="Wide", questions=[q]))
+        self.assertIn(r"\textbf{A:}~question vs. statement", tex)
+        self.assertIn(r"\textbf{E:}~speaker emotion", tex)
+        self.assertIn(r"\textbf{Item} & \textbf{A} & \textbf{B} & \textbf{C} & \textbf{D} & \textbf{E}", tex)
 
     def test_solution_starting_with_bracket_is_not_optional_argument(self):
         md = (

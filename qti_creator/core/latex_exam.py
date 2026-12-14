@@ -88,8 +88,8 @@ _RE_MATH = re.compile(
 # Regex for inline code `...`
 _RE_INLINE_CODE = re.compile(r"`([^`]+)`")
 
-# Regex for images ![alt](src) and links [label](url)
-_RE_IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+# Regex for images ![alt](src), optionally with =WxH size suffix and/or "title"
+_RE_IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+=[^)\s]+)?(?:\s+\"[^\"]*\")?\)")
 _RE_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 
 # Regex for bold and italic
@@ -261,7 +261,11 @@ def _convert_inline_markdown(text: str) -> str:
     # 3. Images
     def _img_repl(m: re.Match) -> str:
         src = m.group(2)
-        return _stash(r"\includegraphics[width=0.8\linewidth]{" + src + "}")
+        return _stash(
+            r"\includegraphics[width=0.8\linewidth,height=0.4\textheight,keepaspectratio]{"
+            + src
+            + "}"
+        )
 
     text = _RE_IMAGE.sub(_img_repl, text)
 
@@ -448,7 +452,8 @@ def _render_feedback_solution(q: Question, extra_notes: Optional[List[str]] = No
 
 
 def _render_single_choice(q: SingleChoiceQuestion, instr: str = "") -> str:
-    lines = [markdown_to_latex(q.prompt)]
+    need = min(10, len(q.choices) + 4)
+    lines = [f"\\needspace{{{need}\\baselineskip}}", markdown_to_latex(q.prompt)]
     if instr:
         lines.append(instr)
     lines.extend([
@@ -467,7 +472,8 @@ def _render_single_choice(q: SingleChoiceQuestion, instr: str = "") -> str:
 
 
 def _render_multiple_choice(q: MultipleChoiceQuestion, instr: str = "") -> str:
-    lines = [markdown_to_latex(q.prompt)]
+    need = min(10, len(q.choices) + 4)
+    lines = [f"\\needspace{{{need}\\baselineskip}}", markdown_to_latex(q.prompt)]
     if instr:
         lines.append(instr)
     lines.extend([r"\nopagebreak", r"\begin{checkboxes}"])
@@ -586,14 +592,14 @@ def _render_inline_choice(q: InlineChoiceQuestion, instr: str = "") -> str:
             return m.group(0)
         correct = next((c.text for c in gap.choices if c.is_correct), "")
         correct_latex = _convert_inline_markdown(correct)
-        opts = " / ".join(
+        opts = r" /\allowbreak ".join(
             f"\\mbox{{{_convert_inline_markdown(c.text)}}}" for c in gap.choices
         )
         raw_len = sum(len(c.text) for c in gap.choices) + 3 * max(0, len(gap.choices) - 1)
-        if raw_len <= 35:
+        if raw_len <= 20:
             snippet = f"\\fillin[{correct_latex}]~\\mbox{{(\\textit{{{opts}}})}}"
         else:
-            snippet = f"\\fillin[{correct_latex}]~(\\textit{{{opts}}})"
+            snippet = f"\\fillin[{correct_latex}] (\\textit{{{opts}}})"
         idx = len(gap_latex)
         gap_latex.append(snippet)
         return f"INLINEPLACEHOLDER{idx}END"
@@ -691,18 +697,37 @@ def _render_order(q: OrderQuestion, shuffle_default: bool = True, instr: str = "
 
 def _render_association(q: AssociationQuestion, instr: str = "") -> str:
     ncols = len(q.targets)
+    total_header_len = sum(len(t.text) for t in q.targets)
+    use_legend = ncols > 3 or total_header_len > 45
+
     col_spec = "@{}X" + "c" * ncols + "@{}"
-    header = (
-        r"\textbf{Item} & "
-        + " & ".join(
-            r"\textbf{" + _convert_inline_markdown(t.text) + "}" for t in q.targets
+    if use_legend:
+        letters = [chr(ord("A") + (i % 26)) for i in range(ncols)]
+        legend_items = [
+            f"\\textbf{{{letter}:}}~{_convert_inline_markdown(t.text)}"
+            for letter, t in zip(letters, q.targets)
+        ]
+        header = (
+            r"\textbf{Item} & "
+            + " & ".join(f"\\textbf{{{letter}}}" for letter in letters)
+            + r" \\"
         )
-        + r" \\"
-    )
-    need_lines = max(6, len(q.items) + 4)
+    else:
+        legend_items = []
+        header = (
+            r"\textbf{Item} & "
+            + " & ".join(
+                r"\textbf{" + _convert_inline_markdown(t.text) + "}" for t in q.targets
+            )
+            + r" \\"
+        )
+
+    need_lines = min(14, max(6, len(q.items) + 4))
     lines = [f"\\needspace{{{need_lines}\\baselineskip}}", markdown_to_latex(q.prompt)]
     if instr:
         lines.append(instr)
+    if legend_items:
+        lines.append(r"\par\smallskip\nopagebreak{\small " + r" \quad ".join(legend_items) + "}")
     lines.extend([
         r"\par\medskip\nopagebreak",
         r"\noindent\begin{tabularx}{\linewidth}{" + col_spec + "}",
@@ -977,6 +1002,7 @@ def quiz_to_latex_exam(
             sec_title = escape_latex(section.title or "Section")
             sec_pts = sum(q.points for q in valid_qs)
             pts_word = labels["point"] if sec_pts == 1 else labels["points"]
+            body_lines.append(r"\needspace{10\baselineskip}")
             body_lines.append(
                 f"\\question \\textbf{{\\large {sec_title}}} ({_format_points(sec_pts)} {pts_word})"
             )

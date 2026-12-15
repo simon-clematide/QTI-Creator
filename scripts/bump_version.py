@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION_FILE = Path(__file__).resolve().parent.parent / "src" / "version.py"
+VERSION_FILE = Path(__file__).resolve().parent.parent / "qti_creator" / "core" / "version.py"
 
 
 def bump_version(part: str = "patch") -> str:

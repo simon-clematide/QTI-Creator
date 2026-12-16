@@ -371,6 +371,32 @@ class TestLatexExamQuestionTypes(unittest.TestCase):
         self.assertNotIn("\\begin{solution}\n[", tex)
         self.assertIn("\\begin{solution}\\relax", tex)
 
+    def test_kprim_as_mc(self):
+        md = (
+            "## 1. Python dicts [3pt]\n\n"
+            "Consider the following statements about Python dictionaries:\n\n"
+            "- [+] Keys must be hashable.\n"
+            "- [-] Lists can be keys.\n"
+            "- [+] Strings can be keys.\n"
+            "- [-] Sets can be keys.\n"
+        )
+        quiz, _ = parse_quizmd(md)
+
+        # Default: +/- table
+        tex_default = quiz_to_latex_exam(quiz)
+        self.assertIn(r"\textbf{Statement} & \textbf{+} & \textbf{$-$}", tex_default)
+        self.assertIn("Mark each statement as true (+) or false ($-$).", tex_default)
+        self.assertIn("4 correct: full credit; 3 correct: half credit; otherwise: no credit.", tex_default)
+
+        # kprim_as_mc=True: checkboxes with MC response instruction + Kprim scoring instruction
+        tex_mc = quiz_to_latex_exam(quiz, kprim_as_mc=True)
+        self.assertNotIn(r"\textbf{Statement} & \textbf{+} & \textbf{$-$}", tex_mc)
+        self.assertIn(r"\begin{checkboxes}", tex_mc)
+        self.assertIn(r"\CorrectChoice Keys must be hashable.", tex_mc)
+        self.assertIn(r"\choice Lists can be keys.", tex_mc)
+        self.assertIn("Select all correct answers.", tex_mc)
+        self.assertIn("4 correct: full credit; 3 correct: half credit; otherwise: no credit.", tex_mc)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -72,6 +72,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         action="store_true",
         help="Omit standardized per-question scoring instructions",
     )
+    p_exam.add_argument(
+        "--kprim-as-mc",
+        action="store_true",
+        help="Render Kprim questions as multiple-choice checkboxes instead of a +/- table",
+    )
     p_exam.add_argument("--essay-space", default="4cm", help="Height of essay answer space (default: 4cm)")
     p_exam.add_argument(
         "--preamble",
@@ -118,6 +123,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             include_hints=args.hints,
             include_response_instructions=not args.no_response_instructions,
             include_scoring_instructions=not args.no_scoring_instructions,
+            kprim_as_mc=args.kprim_as_mc,
             essay_space=args.essay_space,
             preamble_file=args.preamble or None,
         )

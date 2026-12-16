@@ -453,12 +453,13 @@ def render_editor_page(shared_session: gr.State, route_context: gr.Blocks | None
                 exam_hints = gr.Checkbox(value=False, label="Include hints")
                 exam_resp_instr = gr.Checkbox(value=True, label="Response instructions")
                 exam_scor_instr = gr.Checkbox(value=True, label="Scoring instructions")
+                exam_kprim_mc = gr.Checkbox(value=False, label="Kprim as multiple choice")
                 exam_essay_space = gr.Textbox(value="4cm", label="Essay answer space")
             exam_build = gr.Button("Build LaTeX exam (.tex)")
             exam_download = gr.DownloadButton("Download LaTeX exam (.tex)", visible=False)
             exam_status = gr.Markdown()
 
-            def build_latex_exam(source, include_answers, include_hints, include_resp, include_scor, essay_space):
+            def build_latex_exam(source, include_answers, include_hints, include_resp, include_scor, kprim_as_mc, essay_space):
                 from qti_creator.api import export_latex_exam_api
                 try:
                     path = export_latex_exam_api(
@@ -467,6 +468,7 @@ def render_editor_page(shared_session: gr.State, route_context: gr.Blocks | None
                         include_hints=include_hints,
                         include_response_instructions=include_resp,
                         include_scoring_instructions=include_scor,
+                        kprim_as_mc=kprim_as_mc,
                         essay_space=(essay_space or "4cm").strip(),
                     )
                     return gr.update(value=path, visible=True), "LaTeX exam ready for download."
@@ -475,7 +477,7 @@ def render_editor_page(shared_session: gr.State, route_context: gr.Blocks | None
 
             exam_build.click(
                 build_latex_exam,
-                inputs=[quiz_source, exam_answers, exam_hints, exam_resp_instr, exam_scor_instr, exam_essay_space],
+                inputs=[quiz_source, exam_answers, exam_hints, exam_resp_instr, exam_scor_instr, exam_kprim_mc, exam_essay_space],
                 outputs=[exam_download, exam_status],
                 api_name=False,
             )
@@ -483,7 +485,7 @@ def render_editor_page(shared_session: gr.State, route_context: gr.Blocks | None
             def clear_latex_exam():
                 return gr.update(value=None, visible=False), ""
 
-            for component in (quiz_source, exam_answers, exam_hints, exam_resp_instr, exam_scor_instr, exam_essay_space):
+            for component in (quiz_source, exam_answers, exam_hints, exam_resp_instr, exam_scor_instr, exam_kprim_mc, exam_essay_space):
                 component.change(clear_latex_exam, outputs=[exam_download, exam_status], api_name=False)
 
         # Hidden bridge input for Milestone 3 Visual Hotspot Editor client events (hidden via CSS)

@@ -295,6 +295,7 @@ def export_latex_exam_api(
     include_scoring_instructions: bool = True,
     essay_space: str = "4cm",
     preamble_file: Optional[str] = "preamble.tex",
+    kprim_as_mc: bool = False,
 ) -> str:
     """Export a standalone LaTeX ``exam`` class ``.tex`` file."""
     from qti_creator.core.latex_exam import quiz_to_latex_exam
@@ -316,6 +317,7 @@ def export_latex_exam_api(
         include_hints=include_hints,
         include_response_instructions=include_response_instructions,
         include_scoring_instructions=include_scoring_instructions,
+        kprim_as_mc=kprim_as_mc,
         essay_space=essay_space,
         preamble_file=preamble_file or None,
     )
@@ -385,11 +387,12 @@ def register_api_endpoints(demo: "gr.Blocks") -> None:
             api_scor_exam = gr.Checkbox(value=True, label="Include scoring instructions", visible=False)
             api_space_exam = gr.Textbox(value="4cm", label="Essay space", visible=False)
             api_pre_exam = gr.Textbox(value="preamble.tex", label="Preamble file", visible=False)
+            api_kprim_mc_exam = gr.Checkbox(value=False, label="Render Kprim as multiple choice", visible=False)
             api_out_exam = gr.File(label="LaTeX Exam (.tex)", visible=False)
             api_btn_exam = gr.Button("Export LaTeX Exam", visible=False)
             api_btn_exam.click(
                 fn=export_latex_exam_api,
-                inputs=[api_inp_exam, api_ans_exam, api_hints_exam, api_resp_exam, api_scor_exam, api_space_exam, api_pre_exam],
+                inputs=[api_inp_exam, api_ans_exam, api_hints_exam, api_resp_exam, api_scor_exam, api_space_exam, api_pre_exam, api_kprim_mc_exam],
                 outputs=[api_out_exam],
                 api_name="export_latex_exam",
             )

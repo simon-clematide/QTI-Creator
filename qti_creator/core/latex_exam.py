@@ -180,6 +180,7 @@ def _get_instruction_line(
     lang: str = "en",
     include_response: bool = True,
     include_scoring: bool = True,
+    kprim_as_mc: bool = False,
 ) -> str:
     """Return a compact italic instruction line (response and/or scoring) for ``q``."""
     parts: List[str] = []
@@ -192,7 +193,7 @@ def _get_instruction_line(
         elif isinstance(q, MultipleChoiceQuestion):
             parts.append(resp["mc"])
         elif isinstance(q, KprimQuestion):
-            parts.append(resp["kprim"])
+            parts.append(resp["mc"] if kprim_as_mc else resp["kprim"])
         elif isinstance(q, InlineChoiceQuestion):
             parts.append(resp["inline_choice"])
         elif isinstance(q, HottextQuestion):
@@ -507,7 +508,22 @@ def _render_true_false(q: TrueFalseQuestion, instr: str = "") -> str:
     return "\n".join(lines)
 
 
-def _render_kprim(q: KprimQuestion, instr: str = "") -> str:
+def _render_kprim(q: KprimQuestion, instr: str = "", as_mc: bool = False) -> str:
+    if as_mc:
+        need = min(10, len(q.statements) + 4)
+        lines = [f"\\needspace{{{need}\\baselineskip}}", markdown_to_latex(q.prompt)]
+        if instr:
+            lines.append(instr)
+        lines.extend([r"\nopagebreak", r"\begin{checkboxes}"])
+        for stmt in q.statements:
+            cmd = r"\CorrectChoice" if stmt.is_correct else r"\choice"
+            lines.append(f"  {cmd} {_convert_inline_markdown(stmt.text)}")
+        lines.append(r"\end{checkboxes}")
+        sol = _render_feedback_solution(q)
+        if sol:
+            lines.append(sol)
+        return "\n".join(lines)
+
     lines = [r"\needspace{8\baselineskip}", markdown_to_latex(q.prompt)]
     if instr:
         lines.append(instr)
@@ -821,6 +837,7 @@ def _render_question_body(
     include_hints: bool = False,
     include_response_instructions: bool = True,
     include_scoring_instructions: bool = True,
+    kprim_as_mc: bool = False,
     lang: str = "en",
     shuffle_default: bool = True,
 ) -> str:
@@ -829,6 +846,7 @@ def _render_question_body(
         lang=lang,
         include_response=include_response_instructions,
         include_scoring=include_scoring_instructions,
+        kprim_as_mc=kprim_as_mc,
     )
     if isinstance(q, SingleChoiceQuestion):
         body = _render_single_choice(q, instr=instr)
@@ -837,7 +855,7 @@ def _render_question_body(
     elif isinstance(q, TrueFalseQuestion):
         body = _render_true_false(q, instr=instr)
     elif isinstance(q, KprimQuestion):
-        body = _render_kprim(q, instr=instr)
+        body = _render_kprim(q, instr=instr, as_mc=kprim_as_mc)
     elif isinstance(q, EssayQuestion):
         body = _render_essay(q, essay_space=essay_space, instr=instr)
     elif isinstance(q, FillBlankQuestion):
@@ -870,6 +888,7 @@ def quiz_to_latex_exam(
     include_hints: bool = False,
     include_response_instructions: bool = True,
     include_scoring_instructions: bool = True,
+    kprim_as_mc: bool = False,
     essay_space: str = "4cm",
     preamble_file: Optional[str] = "preamble.tex",
 ) -> str:
@@ -883,6 +902,8 @@ def quiz_to_latex_exam(
             for question types with non-obvious selection/response rules.
         include_scoring_instructions: If ``True``, emit compact italic scoring rules for
             Multiple Choice, Kprim, and multi-select Hotspot questions.
+        kprim_as_mc: If ``True``, render Kprim questions as multiple-choice ``checkboxes``
+            instead of a ``+``/``-`` statement table (keeping Kprim scoring instructions).
         essay_space: Vertical height passed to ``\\begin{solutionordottedlines}[...]``.
         preamble_file: Optional filename checked via ``\\IfFileExists`` at the end of the
             preamble so institutional styling can override defaults cleanly. Pass ``None``
@@ -1019,6 +1040,7 @@ def quiz_to_latex_exam(
                         include_hints=include_hints,
                         include_response_instructions=include_response_instructions,
                         include_scoring_instructions=include_scoring_instructions,
+                        kprim_as_mc=kprim_as_mc,
                         lang=lang_code,
                         shuffle_default=quiz.shuffle,
                     )
@@ -1037,6 +1059,7 @@ def quiz_to_latex_exam(
                         include_hints=include_hints,
                         include_response_instructions=include_response_instructions,
                         include_scoring_instructions=include_scoring_instructions,
+                        kprim_as_mc=kprim_as_mc,
                         lang=lang_code,
                         shuffle_default=quiz.shuffle,
                     )

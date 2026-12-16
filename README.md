@@ -585,7 +585,7 @@ The exporter produces a standalone `\documentclass[a4paper,11pt,addpoints]{exam}
 - **Multiple Choice:** scaled checkboxes (`\scalebox{1.35}{$\Box$}` / `$\blacksquare$`) with scoring instructions (`partial`, `all-correct`, `per-answer`).
 - **Essay:** `\begin{solutionordottedlines}[4cm]` (height configurable).
 - **Fill-in-the-Blank, Inline Choice, Numerical, Order:** built-in `\fillin[...]` (short inline-choice option groups are kept unbroken with `\mbox`).
-- **Kprim & Association (Match/Drag):** full-width `tabularx` + `booktabs` tables with circles (Kprim, single-target Match/Drag) or checkboxes (multi-target Match/Drag).
+- **Kprim & Association (Match/Drag):** full-width `tabularx` + `booktabs` tables with circles (Kprim, single-target Match/Drag) or checkboxes (multi-target Match/Drag). Pass `--kprim-as-mc` (`kprim_as_mc=True`) to render Kprim questions as multiple-choice checkboxes instead of a `+/-` table.
 - **Hottext:** light-gray `\hottext{...}` / `\hottextcorrect{...}` highlight macros (`\definecolor{hottextbg}{gray}{0.88}`), bold + underlined under `\printanswers`.
 - **Hotspot:** `\includegraphics[keepaspectratio]` with a `tikzpicture` overlay placing centered radio/checkbox controls over neutral region outlines (author labels are hidden in student mode).
 - **Multi-section quizzes:** numbered `\question \textbf{\large <Title>} (<N> points)` + `\begin{parts} \part[pts] ... \end{parts}` so `\gradetable[h][questions]` stays compact and numbered.
